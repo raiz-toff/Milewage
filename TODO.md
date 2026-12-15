@@ -4,20 +4,19 @@ Small items noticed while testing. Each becomes its own PR when picked up. Newes
 
 ## Open
 
-- [ ] **Sync blocked by `bearing_deg = 360` causing HTTP 422 halving loop + HTTP 429 backoff** (2026-12-15; found in live `milewage-api-1` logs).
+- [x] **Sync blocked by `bearing_deg = 360` causing HTTP 422 halving loop + HTTP 429 backoff** (2026-12-15; fixed in `fc0f90c`).
       Requests finish in 0.3–20 ms (not a SQLite/server speed issue). When Android GPS reports
       359.5°–360.0° (driving north), `apps/android/core/src/main/kotlin/app/milewage/core/tracking/Fixes.kt`
-      line 104 rounds `bearingDeg` to `360`. The server AJV schema in
-      `apps/server/src/routes/tracking.ts` line 22 sets `bearing_deg: { type: ['integer', 'null'], minimum: 0, maximum: 359 }`,
-      so AJV rejects the entire 500-point batch with HTTP 422 before the handler runs. The phone
-      binary-search halves the batch (`500 → 250 → 125 → 62 → 31 → 15 → 7 → 3 → 1`), firing 9
-      consecutive 422s in ~124 ms and tripping the telemetry rate limit (`60/min`, burst `30`),
-      causing retry backoff over a 9,000-point backlog.
-  - [ ] Server fix (unblocks existing phone data without reinstalling): allow `maximum: 360` for
-        `bearing_deg` in `apps/server/src/routes/tracking.ts` and normalize `360 → 0` before insert.
-  - [ ] Android fix (next APK build): normalize `bearingDeg` with
-        `((it.roundToLong() % 360) + 360) % 360` and clamp `accuracyM` / `speedDmps` to `>= 0` in
-        `apps/android/core/src/main/kotlin/app/milewage/core/tracking/Fixes.kt`.
+      line 104 rounded `bearingDeg` to `360`. The server AJV schema in
+      `apps/server/src/routes/tracking.ts` line 22 set `bearing_deg: { type: ['integer', 'null'], minimum: 0, maximum: 359 }`,
+      so AJV rejected the entire 500-point batch with HTTP 422 before the handler ran, triggering
+      binary-search halving (`500 → 250 → 125 → 62 → 31 → 15 → 7 → 3 → 1`) and the telemetry rate limit
+      (`60/min`, burst `30`).
+  - [x] Server fix: allow `maximum: 360` for `bearing_deg` in `apps/server/src/routes/tracking.ts` and
+        normalize `360 → 0` before insert (`fc0f90c`).
+  - [x] Android fix (next APK build): normalize `bearingDeg` with
+        `((it.roundToLong() % 360L) + 360L) % 360L` in
+        `apps/android/core/src/main/kotlin/app/milewage/core/tracking/Fixes.kt` (`fc0f90c`).
 
 - [ ] **Decided against for now, from the self-host audit** (2026-11-22; `specs/001-selfhost-and-basics`).
       CSV import of shifts from a spreadsheet or another app (large, demand unproven); username change
