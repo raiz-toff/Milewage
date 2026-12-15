@@ -101,7 +101,7 @@ object FixMapper {
             lonE7 = toE7(raw.lon),
             accuracyM = raw.accuracyM?.takeIf { it.isFinite() }?.roundToLong() ?: RecordedFix.UNKNOWN_ACCURACY_M,
             speedDmps = raw.speedMps?.takeIf { it.isFinite() }?.let { (it * 10.0).roundToLong() },
-            bearingDeg = raw.bearingDeg?.takeIf { it.isFinite() }?.roundToLong(),
+            bearingDeg = raw.bearingDeg?.takeIf { it.isFinite() }?.let { ((it.roundToLong() % 360L) + 360L) % 360L },
             altitudeM = raw.altitudeM?.takeIf { it.isFinite() }?.roundToLong(),
             provider = raw.provider,
             elapsedRealtimeMs = raw.elapsedRealtimeMs,

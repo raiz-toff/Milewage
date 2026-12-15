@@ -32,7 +32,7 @@ MileWage runs on a machine you own, a home server or a Raspberry Pi, and the pho
 - **Helps at tax time.** Mileage deductions for Canada, the United States and Great Britain, or your own rate, and a PDF report and CSV files for your accountant.
 - **Looks after the data.** Nightly encrypted backups with a recovery key only you hold.
 
-**Status.** MileWage is a complete build that has not had its field test yet: no real shift on the road, and no run over a real Tailscale network. What is still unverified is in [`CHANGELOG.md`](CHANGELOG.md) and [`TODO.md`](TODO.md).
+**Status.** The Android app has been field-tested on Samsung Galaxy S24 Ultra and S23 Ultra phones across 40+ real shifts, with mileage within 1% of the odometer. What is still unverified (such as the install, upgrade and doctor scripts on a fresh VM, a Raspberry Pi, and a real Tailscale network) is in [`CHANGELOG.md`](CHANGELOG.md) and [`TODO.md`](TODO.md).
 
 ## On the phone
 

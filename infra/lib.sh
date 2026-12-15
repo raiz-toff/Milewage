@@ -15,6 +15,17 @@ mw_env_get() {
   printf '%s' "$v"
 }
 
+# Host to probe for /healthz: respects MILEWAGE_BIND_ADDRESS when bound to a specific interface.
+mw_health_host() {
+  local bind
+  bind="$(mw_env_get "$1" MILEWAGE_BIND_ADDRESS)"
+  case "$bind" in
+    '' | 0.0.0.0 | '::') printf '127.0.0.1' ;;
+    *:*) printf '[%s]' "$bind" ;;
+    *) printf '%s' "$bind" ;;
+  esac
+}
+
 # Sets KEY=VALUE in an env file: replaces the line or appends one. No `sed -i` (differs between GNU and BSD),
 # and the file is rewritten in place, so its owner-only mode stays.
 mw_set_env() {

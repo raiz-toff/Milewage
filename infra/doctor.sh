@@ -89,7 +89,7 @@ fi
 # HTTP
 body=""
 if [ "$up" = 1 ] && command -v curl >/dev/null 2>&1; then
-  base="http://127.0.0.1:$port"
+  base="http://$(mw_health_host "$env_file"):$port"
   body="$(curl -fsS --max-time 5 "$base/healthz" 2>/dev/null || true)"
   if [ "$body" = '{"ok":true}' ]; then
     ok "The server answers at $base/healthz"

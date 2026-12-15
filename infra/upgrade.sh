@@ -113,8 +113,9 @@ if ! "${compose[@]}" up -d --build --remove-orphans --wait --wait-timeout 300; t
   mw_fail "Your data is safe: the server keeps it, and made its own pre-migration backup. To go back, see infra/docs/upgrade.md, \"Roll back\"."
   exit 1
 fi
-if ! curl -fsS "http://127.0.0.1:$port/healthz" >/dev/null; then
-  mw_fail "The stack is up but http://127.0.0.1:$port/healthz does not answer. Run: infra/doctor.sh"
+health_url="http://$(mw_health_host "$env_file"):$port/healthz"
+if ! curl -fsS "$health_url" >/dev/null; then
+  mw_fail "The stack is up but $health_url does not answer. Run: infra/doctor.sh"
   exit 1
 fi
 

@@ -19,7 +19,7 @@ const point = strictObject(
     lon_e7: int,
     accuracy_m: { type: 'integer', minimum: 0 },
     speed_dmps: { type: ['integer', 'null'], minimum: 0 },
-    bearing_deg: { type: ['integer', 'null'], minimum: 0, maximum: 359 },
+    bearing_deg: { type: ['integer', 'null'], minimum: 0, maximum: 360 },
     altitude_m: { type: ['integer', 'null'] },
   },
   ['seq', 'recorded_at', 'lat_e7', 'lon_e7', 'accuracy_m'],
@@ -114,7 +114,7 @@ export function trackingRoutes({
             } = p;
             const optional = {
               speedDmps: p.speed_dmps ?? null,
-              bearingDeg: p.bearing_deg ?? null,
+              bearingDeg: p.bearing_deg === 360 ? 0 : (p.bearing_deg ?? null),
               altitudeM: p.altitude_m ?? null,
             };
             rows.push({

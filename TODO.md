@@ -4,6 +4,21 @@ Small items noticed while testing. Each becomes its own PR when picked up. Newes
 
 ## Open
 
+- [ ] **Sync blocked by `bearing_deg = 360` causing HTTP 422 halving loop + HTTP 429 backoff** (2026-12-15; found in live `milewage-api-1` logs).
+      Requests finish in 0.3–20 ms (not a SQLite/server speed issue). When Android GPS reports
+      359.5°–360.0° (driving north), `apps/android/core/src/main/kotlin/app/milewage/core/tracking/Fixes.kt`
+      line 104 rounds `bearingDeg` to `360`. The server AJV schema in
+      `apps/server/src/routes/tracking.ts` line 22 sets `bearing_deg: { type: ['integer', 'null'], minimum: 0, maximum: 359 }`,
+      so AJV rejects the entire 500-point batch with HTTP 422 before the handler runs. The phone
+      binary-search halves the batch (`500 → 250 → 125 → 62 → 31 → 15 → 7 → 3 → 1`), firing 9
+      consecutive 422s in ~124 ms and tripping the telemetry rate limit (`60/min`, burst `30`),
+      causing retry backoff over a 9,000-point backlog.
+  - [ ] Server fix (unblocks existing phone data without reinstalling): allow `maximum: 360` for
+        `bearing_deg` in `apps/server/src/routes/tracking.ts` and normalize `360 → 0` before insert.
+  - [ ] Android fix (next APK build): normalize `bearingDeg` with
+        `((it.roundToLong() % 360) + 360) % 360` and clamp `accuracyM` / `speedDmps` to `>= 0` in
+        `apps/android/core/src/main/kotlin/app/milewage/core/tracking/Fixes.kt`.
+
 - [ ] **Decided against for now, from the self-host audit** (2026-11-22; `specs/001-selfhost-and-basics`).
       CSV import of shifts from a spreadsheet or another app (large, demand unproven); username change
       and delete-account in the app (one owner per server: `docker compose down -v` is the wipe);
@@ -15,43 +30,6 @@ Small items noticed while testing. Each becomes its own PR when picked up. Newes
       (delete is a hard purge today, the confirm dialogs are the net); an IANA zone stored on every
       shift (the owner's zone at the start is used today, a migration with its own risk); merging
       two trips; a startup warning when the server's `TZ` is odd; a DST test across a whole shift.
-- [ ] **Field test of the native Android app** (owner, on a real phone; 2026-11-10). Nothing in
-      `apps/android` has run on a phone yet. Build with `scripts/phone-release-build.sh`, then in
-      this order:
-  - [ ] Before installing, open the old Expo app, let it send everything and end any shift.
-        Install the new APK over it: it installs (same id and key) and starts empty. Pair it again;
-        revoke the old entry on the Devices page.
-  - [ ] First run: pair with the QR scanner (try the torch). Then unpair (Settings > "Connect to
-        a different server") and pair once with "Paste the code".
-  - [ ] Scan the QR with the phone's camera app, open the page, "Open in the MileWage app":
-        "Connect to this server?", and Settings shows both addresses.
-  - [ ] The permissions screen: each row's button opens the right system page, "Allow all the
-        time" comes back as Allowed, the battery list, Next leads to "You're ready". Skip one:
-        Home's checklist shows it.
-  - [ ] A shift in a car: 5 km with stops. The notification distance grows and is close to the
-        final total; the odometer prompt at the start when due; End shift with the confirm; the end
-        reading. The shift reaches the web within the send round.
-  - [ ] A shift on a bicycle or scooter: 20 minutes with traffic lights.
-  - [ ] A 3-minute stop and a 30-minute stop: the stops show; the drive away is recorded from its
-        start (no long straight line out of the stop; note how fast it woke). "Still on shift?"
-        comes once in the 30-minute stop: try Keep going, and End shift on a second one.
-  - [ ] A tunnel or underground car park: recording carries on after it, a straight line through.
-  - [ ] Kill the app mid-shift (swipe from recents; then force stop from Settings): recording
-        resumes after the swipe; after a force stop, opening the app resumes it.
-  - [ ] Reboot mid-shift: recording resumes after unlock without opening the app.
-  - [ ] Location switch off for a minute mid-shift, then on: recording resumes.
-  - [ ] A shift in airplane mode, then reconnect: "Offline. Saved on your phone.", then sent.
-        Add a trip on the phone's shift detail: it reaches the web. "Deduction so far" with a
-        personal trip is lower than without.
-  - [ ] Revoke the phone on the web: "This phone was removed from your server." and "Pair this
-        phone"; pair again: every queued shift is sent within a minute. After a server restore:
-        the banner and the resend of older shifts.
-  - [ ] Settings > Diagnostics shows "Mileage maths check: Passed".
-  - [ ] Battery: the share used over a long shift.
-  - [ ] A phone without Google services (LineageOS without microG, or GrapheneOS), if one is at
-        hand: pairing, a car shift, a stop, a reboot.
-  - [ ] Compare the phone's total for each test shift with the server's: they match, or the shift
-        says why not.
 - [ ] **Owner decisions left open by the native app and the openmiles features** (2026-11-10).
       (1) Joining two trips: a new engine edit kind, engine version 5 (item below). (2) A
       device-scoped endpoint so the phone can add parking and tolls and read your own rates
