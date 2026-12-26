@@ -231,9 +231,11 @@ describe('migration runner', () => {
   test('a 0.2.0 database loses the assistant tokens, sign-in clients and audit log on upgrade', () => {
     const db = open();
     const drop = 'mcp/0005_drop_mcp';
+    const next = 'mcp/0006_mcp_tokens_and_audit';
+    const throughDrop = real.filter((m) => `${m.module}/${m.id}` !== next);
     migrate(
       db,
-      real.filter((m) => `${m.module}/${m.id}` !== drop),
+      throughDrop.filter((m) => `${m.module}/${m.id}` !== drop),
     );
     const assistant = ['mcp_audit', 'mcp_clients', 'mcp_kept_off', 'mcp_tokens'];
     expect(tables(db)).toEqual(expect.arrayContaining(assistant));
@@ -254,13 +256,16 @@ describe('migration runner', () => {
       "INSERT INTO mcp_audit (user_id, token_id, at, tool, outcome, args) VALUES (?, ?, 0, 'add_expense', 'ok', '{}')",
     ).run(userId, tokenId);
     db.prepare('INSERT INTO mcp_kept_off (id, since) VALUES (1, 0)').run();
-    expect(migrate(db, real)).toEqual([drop]);
+    expect(migrate(db, throughDrop)).toEqual([drop]);
     for (const t of assistant) expect(tables(db)).not.toContain(t);
     const indexes = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'mcp_%'")
       .all();
     expect(indexes).toEqual([]);
     expect(createUserRepository(db).findByUsername('sam')?.id).toBe(userId);
+    // And 0006 creates the clean read/write/admin token and audit tables on top.
+    expect(migrate(db, real)).toEqual([next]);
+    expect(tables(db)).toEqual(expect.arrayContaining(['mcp_tokens', 'mcp_audit']));
   });
 
   test('the inbox drop runs after the progress and schedule drops that still write to the inbox', () => {

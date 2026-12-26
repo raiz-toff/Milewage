@@ -20,3 +20,6 @@ export * from './backup/restore';
 export * from './state';
 export * from './disk';
 export * from './updates';
+export * from './mcp/security';
+export * from './mcp/tokens';
+export * from './mcp/catalog';

@@ -34,6 +34,7 @@ tags:
   - { name: expenses }
   - { name: receipts }
   - { name: tax }
+  - { name: mcp }
   - { name: system }
 
 x-modules:
@@ -102,6 +103,11 @@ x-modules:
     default: true
     dependsOn: [core]
     operations: [getTaxYear, updateTaxYear, getTaxJar, addTaxJarEntry, deleteTaxJarEntry, getVehicleTaxYear, putVehicleTaxYear, deleteVehicleTaxYear]
+  mcp:
+    toggle: modules.mcp
+    default: true
+    dependsOn: [core]
+    operations: [listMcpTokens, createMcpToken, replaceMcpToken, revokeMcpToken, listMcpAudit]
 paths:
   /healthz:
     servers: [{ url: / }]
@@ -476,6 +482,92 @@ paths:
       responses:
         '204': { description: Revoked (idempotent). }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /mcp/tokens:
+    get:
+      tags: [mcp]
+      operationId: listMcpTokens
+      summary: Assistant access tokens, newest first. Raw token secrets are never returned after creation.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Tokens, including revoked and expired ones.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/McpToken' } }
+    post:
+      tags: [mcp]
+      operationId: createMcpToken
+      summary: Create an assistant access token. The raw `token` secret is returned once; only its SHA-256 hash is stored.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scope]
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 64 }
+                scope: { $ref: '#/components/schemas/McpScope' }
+                expires_in_days: { enum: [30, 90, 365, null], description: 'Default 90; null never expires.' }
+      responses:
+        '201':
+          description: Created. Show `token` once.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/McpToken' }
+                  - type: object
+                    required: [token]
+                    properties: { token: { type: string, pattern: '^mwa_[A-Za-z0-9_-]{43}$' } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /mcp/tokens/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [mcp]
+      operationId: revokeMcpToken
+      summary: Revoke an assistant token immediately (idempotent).
+      security: [{ sessionCookie: [] }]
+      responses:
+        '204': { description: Revoked. }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /mcp/tokens/{id}/replace:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [mcp]
+      operationId: replaceMcpToken
+      summary: Rotate an active assistant token's secret while keeping its name, scope, expiry and audit history.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Replaced. Show `token` once; the previous secret stops working immediately.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/McpToken' }
+                  - type: object
+                    required: [token]
+                    properties: { token: { type: string, pattern: '^mwa_[A-Za-z0-9_-]{43}$' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /mcp/audit:
+    get:
+      tags: [mcp]
+      operationId: listMcpAudit
+      summary: Recent mutating tool calls made by assistant tokens, newest first (up to 100).
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Recent assistant changes.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/McpAuditEntry' } }
 
   /settings:
     get:
@@ -2035,7 +2127,7 @@ components:
     Modules:
       type: object
       description: Read-only module flags so clients can hide screens and buttons of absent modules.
-      required: [tax, receipts, expenses, earnings, platforms, devices, tracking, stops, sync, diagnostics, backup_download, exporters, countries]
+      required: [tax, receipts, expenses, earnings, platforms, devices, tracking, stops, sync, diagnostics, mcp, backup_download, exporters, countries]
       properties:
         platforms: { type: boolean, description: 'Platforms module registered (18 section 4.2).' }
         earnings: { type: boolean, description: 'Earnings module registered (18 section 4.3): the driver can type a total per shift and platform.' }
@@ -2048,6 +2140,7 @@ components:
         tracking: { type: boolean }
         stops: { type: boolean, description: 'Effective flag: the stops module is registered AND settings.stops_enabled is true. When false the phone and the web hide every stop and estimated-split element.' }
         diagnostics: { type: boolean, description: 'Diagnostics module registered (16). When false the phone behaves as level off and the web hides the Diagnostics screens.' }
+        mcp: { type: boolean, description: 'MCP assistant module registered: POST /api/v1/mcp and assistant token management in Settings; on by default, inactive until a token is created.' }
         backup_download: { type: boolean }
         exporters: { type: array, items: { enum: [csv, pdf, expenses, tax_summary] } }
         countries: { type: array, items: { type: string, minLength: 2, maxLength: 2 } }
@@ -3060,3 +3153,30 @@ components:
         generated_at: { $ref: '#/components/schemas/EpochMs' }
         devices: { type: array, items: { $ref: '#/components/schemas/DeviceHealth' } }
         server: { $ref: '#/components/schemas/ServerHealth' }
+    McpScope:
+      type: string
+      enum: [read, write, admin]
+      description: 'Hierarchical access scope: admin includes write and read; write includes read.'
+    McpToken:
+      type: object
+      required: [id, name, scope, created_at, expires_at, last_used_at, revoked_at]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        scope: { $ref: '#/components/schemas/McpScope' }
+        created_at: { $ref: '#/components/schemas/EpochMs' }
+        expires_at: { type: [integer, 'null'] }
+        last_used_at: { type: [integer, 'null'] }
+        revoked_at: { type: [integer, 'null'] }
+    McpAuditEntry:
+      type: object
+      required: [id, at, tool, scope, outcome, target, token_id, token_name]
+      properties:
+        id: { type: integer }
+        at: { $ref: '#/components/schemas/EpochMs' }
+        tool: { type: string }
+        scope: { $ref: '#/components/schemas/McpScope' }
+        outcome: { type: string }
+        target: { type: [string, 'null'] }
+        token_id: { type: integer }
+        token_name: { type: string }

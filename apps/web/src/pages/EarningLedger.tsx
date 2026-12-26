@@ -25,6 +25,21 @@ export const ENTRY_LABELS: Record<EntryType, string> = {
   payout: 'Payout',
   adjustment: 'Correction to pay',
 };
+
+/** Self-explanatory option labels for the Kind picker. */
+const ENTRY_OPTION_LABELS: Record<EntryType, string> = {
+  fare: 'Fare (adds to pay)',
+  tip: 'Tip (adds to pay)',
+  bonus: 'Bonus (adds to pay)',
+  cash_collected: 'Cash collected from customer',
+  commission: 'Commission (taken off pay)',
+  platform_fee: 'Platform fee (taken off pay)',
+  tax_withheld: 'Tax withheld by platform',
+  top_up: 'Top-up paid to wallet',
+  payout: 'Payout sent to bank',
+  adjustment: 'Correction to pay',
+};
+
 const PLUS: EntryType[] = ['fare', 'tip', 'bonus', 'top_up'];
 const PAY: EntryType[] = ['fare', 'tip', 'bonus'];
 
@@ -36,10 +51,16 @@ export function EarningLedger({
   shiftId,
   data,
   options,
+  defaultPlatform,
+  open,
+  onOpenChange,
 }: {
   shiftId: number;
   data: Earnings;
   options: PickOption[];
+  defaultPlatform?: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const { currency } = useSettings();
   const change = useChange();
@@ -52,11 +73,13 @@ export function EarningLedger({
     adds: 'yes',
     note: '',
   });
-  const money = (c: number) => formatMoney(c, currency);
+  const money = (c: number) => formatMoney(c === 0 ? 0 : c, currency);
   const label = (slug: string) => options.find((o) => o.value === slug)?.label ?? slug;
   const platform = options.some((o) => o.value === form.platform)
     ? form.platform
-    : options[0]!.value;
+    : defaultPlatform && options.some((o) => o.value === defaultPlatform)
+      ? defaultPlatform
+      : options[0]!.value;
 
   // Each change answers with the shift's earnings: shown at once, the rest is read again.
   const ref = String(shiftId);
@@ -97,10 +120,14 @@ export function EarningLedger({
 
   const rows = data.entries.filter((r) => r.ledger.some((x) => !PAY.includes(x.type)));
   return (
-    <div className="space-y-3">
+    <div
+      className={
+        rows.length > 0 || open ? 'space-y-3 border-t border-outline-variant pt-3' : 'space-y-3'
+      }
+    >
       {rows.map((r) => (
         <div key={r.platform} className="space-y-1">
-          <p className="flex items-start gap-2 text-body-medium">
+          <p className="flex items-start gap-2 text-body-medium tabular-nums">
             {options.find((o) => o.value === r.platform)?.icon}
             <span>
               {label(r.platform)}: fees {money(-r.fees_cents)}, tax withheld{' '}
@@ -110,13 +137,15 @@ export function EarningLedger({
                 : `Balance with the app: ${money(r.balance_cents)}.`}
             </span>
           </p>
-          <ul className="text-body-medium text-muted-foreground">
+          <ul className="text-body-medium text-on-surface-variant tabular-nums">
             {r.ledger.map((x) => {
               const text = `${ENTRY_LABELS[x.type]} ${money(x.amount_cents)}`;
               return (
-                <li key={x.id} className="flex items-center gap-2">
-                  {text}
-                  {x.note ? ` (${x.note})` : ''}
+                <li key={x.id} className="flex flex-wrap items-center gap-2">
+                  <span>
+                    {text}
+                    {x.note ? ` (${x.note})` : ''}
+                  </span>
                   <UiButton
                     type="button"
                     variant="ghost"
@@ -134,52 +163,80 @@ export function EarningLedger({
         </div>
       ))}
       <FormError message={error} />
-      <form
-        className="grid max-w-2xl gap-3 @md:grid-cols-2 @2xl:grid-cols-4 [&>button]:justify-self-start @2xl:[&>button]:self-center"
-        onSubmit={(e) => void add(e)}
-      >
-        <SelectField
-          label="Line platform"
-          value={platform}
-          onChange={(v) => setForm({ ...form, platform: v })}
-          options={options}
-        />
-        <SelectField
-          label="Kind"
-          value={form.type}
-          onChange={(v) => setForm({ ...form, type: v as EntryType })}
-          options={Object.entries(ENTRY_LABELS).map(([value, text]) => ({ value, label: text }))}
-        />
-        {form.type === 'adjustment' ? (
-          <SelectField
-            label="Direction"
-            value={form.adds}
-            onChange={(v) => setForm({ ...form, adds: v })}
-            options={[
-              { value: 'yes', label: 'Adds to pay' },
-              { value: 'no', label: 'Takes off pay' },
-            ]}
-          />
-        ) : null}
-        <Field
-          label="Amount"
-          inputMode="decimal"
-          value={form.amount}
-          onChange={(e) => setForm({ ...form, amount: e.target.value })}
-        />
-        <Field
-          label="Note"
-          value={form.note}
-          onChange={(e) => setForm({ ...form, note: e.target.value })}
-        />
-        <Button type="submit" variant="tonal" busy={form.amount === ''}>
-          Add line
-        </Button>
-      </form>
-      <p className="text-body-small text-muted-foreground">
-        For cash orders, commission, fees, tax the app kept, top-ups and payouts. Type the amount
-        without a sign. A cash order is a fare plus the cash you collected.
-      </p>
+      {open ? (
+        <>
+          <form
+            aria-label="Add a cash order, fee or payout line"
+            className="grid max-w-2xl gap-3 @md:grid-cols-2 @2xl:grid-cols-4"
+            onSubmit={(e) => void add(e)}
+          >
+            <SelectField
+              label="Platform"
+              value={platform}
+              onChange={(v) => setForm({ ...form, platform: v })}
+              options={options}
+            />
+            <SelectField
+              label="Kind"
+              value={form.type}
+              onChange={(v) => setForm({ ...form, type: v as EntryType })}
+              options={Object.entries(ENTRY_OPTION_LABELS).map(([value, text]) => ({
+                value,
+                label: text,
+              }))}
+            />
+            {form.type === 'adjustment' ? (
+              <SelectField
+                label="Direction"
+                value={form.adds}
+                onChange={(v) => setForm({ ...form, adds: v })}
+                options={[
+                  { value: 'yes', label: 'Adds to pay' },
+                  { value: 'no', label: 'Takes off pay' },
+                ]}
+              />
+            ) : null}
+            <Field
+              label="Amount"
+              inputMode="decimal"
+              value={form.amount}
+              onChange={(e) => setForm({ ...form, amount: e.target.value })}
+            />
+            <Field
+              label="Note"
+              value={form.note}
+              onChange={(e) => setForm({ ...form, note: e.target.value })}
+            />
+            <div className="flex flex-wrap items-center gap-2 @md:col-span-2 @2xl:col-span-4">
+              <Button
+                type="submit"
+                variant="tonal"
+                busy={change.busy}
+                disabled={form.amount.trim() === ''}
+              >
+                Add line
+              </Button>
+              <UiButton type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                Done
+              </UiButton>
+            </div>
+          </form>
+          <p className="text-body-small text-on-surface-variant">
+            For cash orders, commission, fees, tax the app kept, top-ups and payouts. Type the
+            amount without a sign. A cash order is a fare plus the cash you collected.
+          </p>
+        </>
+      ) : (
+        <UiButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-2 self-start text-on-surface-variant"
+          onClick={() => onOpenChange(true)}
+        >
+          Add a cash order, fee or payout line
+        </UiButton>
+      )}
       {confirm.dialog}
     </div>
   );

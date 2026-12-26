@@ -169,7 +169,7 @@ describe('upgrade flow (10 section 10)', () => {
     const old = openDatabase(path);
     migrate(
       old,
-      bundled().filter((m) => !m.id.startsWith('0006')),
+      bundled().filter((m) => !(m.module === 'core' && m.id.startsWith('0006'))),
     );
     old.exec(`INSERT INTO users VALUES (1, 'sam', 'x', 1);
       INSERT INTO settings (user_id, country, distance_unit, currency, timezone, updated_at) VALUES (1,'US','mi','USD','UTC',1);

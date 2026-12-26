@@ -21,6 +21,7 @@ const ALL_OFF: Modules = {
   expenses: false,
   receipts: false,
   tax: false,
+  mcp: false,
   exporters: [],
 };
 
@@ -177,5 +178,21 @@ describe('module flags hide screens (05 section 5, 17 section 8 item 5)', () => 
   it('diagnostics on: the level setting is there', async () => {
     open({ diagnostics: true }, '/settings/tracking');
     expect(await screen.findByLabelText('Diagnostics level')).toBeTruthy();
+  });
+
+  it('mcp off hides AI assistants in Settings; mcp on exposes it', async () => {
+    open({ mcp: false }, '/settings/profile');
+    await screen.findByRole('heading', { name: 'Profile and region' });
+    expect(screen.queryByRole('link', { name: 'AI assistants' })).toBeNull();
+    cleanup();
+    renderApp(
+      {
+        ...signedIn(settingsFixture({ modules: { mcp: true } })),
+        'GET /mcp/tokens': () => ({ body: [] }),
+        'GET /mcp/audit': () => ({ body: [] }),
+      },
+      '/settings/assistants',
+    );
+    expect(await screen.findByRole('heading', { name: 'AI assistants' })).toBeTruthy();
   });
 });

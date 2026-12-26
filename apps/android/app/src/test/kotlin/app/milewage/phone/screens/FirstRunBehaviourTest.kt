@@ -270,4 +270,25 @@ class FirstRunBehaviourTest {
         compose.onNodeWithText("OkHttp").performClick()
         assertEquals(listOf("https://github.com/raiz-toff/Milewage", "https://square.github.io/okhttp/"), opened)
     }
+
+    @Test
+    fun `Settings - app update row shows available version, size, source and triggers update`() {
+        val a = RecordingSettingsActions()
+        compose.setContent { Framed { SettingsContent(FirstRunStates.settingsUpdateAvailable, FirstRunStates.info, a) } }
+        compose.onNodeWithText("Version 0.4.0 available").assertIsDisplayed()
+        compose.onNodeWithText("14.2 MB · From GitHub").assertIsDisplayed()
+        compose.onNodeWithText("Update").performClick()
+        assertEquals(listOf("startUpdate"), a.calls)
+    }
+
+    @Test
+    fun `Settings - signature mismatch shows problem notice and open release button`() {
+        val a = RecordingSettingsActions()
+        compose.setContent { Framed { SettingsContent(FirstRunStates.settingsUpdateSignatureError, FirstRunStates.info, a) } }
+        compose.onNodeWithText(
+            "This update was signed with a different key and was not installed. Check where you installed MileWage from.",
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Open release").performClick()
+        assertEquals(listOf("openUpdateRelease"), a.calls)
+    }
 }

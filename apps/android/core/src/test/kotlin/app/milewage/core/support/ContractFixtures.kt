@@ -22,7 +22,7 @@ object ContractFixtures {
          "modules":{
            "tax":true,"receipts":true,"expenses":true,"earnings":true,
            "platforms":true,"devices":true,"tracking":true,"stops":true,"sync":true,
-           "diagnostics":true,"backup_download":true,"local_export":false,
+           "diagnostics":true,"mcp":true,"backup_download":true,"local_export":false,
            "exporters":["csv","pdf"],"countries":["CA","US"]}}
     """.trimIndent()
 

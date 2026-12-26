@@ -80,8 +80,10 @@ export function installHooks(fastify: FastifyInstance, o: HookOptions) {
     // the old schema disagree, so reads are refused too; only the status route stays open.
     const schemaOld = ['blocked', 'failed'].includes(o.state?.migration.status ?? '');
     const statusRoute = path === `${o.apiPrefix}/system/status`;
-    const config = request.routeOptions.config as { rateLimit?: RateClass };
-    const writes = !SAFE.has(request.method);
+    const config = request.routeOptions.config as { rateLimit?: RateClass; innerChecked?: boolean };
+    // A route whose work consists of in-process API calls (/api/v1/mcp) lets read tools run in
+    // read-only mode because every inner fastify.inject() request still runs through this hook.
+    const writes = !SAFE.has(request.method) && !config.innerChecked;
     if (o.state?.mode === 'read_only' && !statusRoute && (schemaOld || writes)) {
       const headers = { 'Retry-After': '30' };
       const detail = o.state.reason ?? 'The server is in read-only mode.';

@@ -231,6 +231,7 @@ class ScreenBehaviourTest {
         ReconReason.entries.forEach { ok(Texts.reason(it)) }
         ConnectFix.entries.forEach { ok(Texts.connectFix(it)) }
         AppTheme.entries.forEach { ok(Texts.theme(it)) }
+        app.milewage.phone.model.UpdateProblem.entries.forEach { ok(Texts.updateProblem(it)) }
         PermStepId.entries.forEach { id ->
             ok(Texts.permTitle(id))
             ok(Texts.permPurpose(id))

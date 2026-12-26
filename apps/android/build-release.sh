@@ -49,7 +49,8 @@ echo "MileWage $version, versionCode ${MILEWAGE_VERSION_CODE:-default (app/build
 
 cd "$HERE"
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" >local.properties
-./gradlew --no-daemon test lint assembleRelease bundleRelease ${gradle_args[@]+"${gradle_args[@]}"}
+./gradlew --no-daemon test lint assembleRelease ${gradle_args[@]+"${gradle_args[@]}"}
+./gradlew --no-daemon -Pmilewage.play=true checkReleasePolicy bundleRelease ${gradle_args[@]+"${gradle_args[@]}"}
 
 apk=app/build/outputs/apk/release/app-release.apk
 named="app/build/outputs/apk/release/milewage-$version.apk"

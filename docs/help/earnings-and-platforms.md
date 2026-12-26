@@ -22,15 +22,19 @@ Only ended shifts count. "Enter earnings after the shift has ended" means the sh
 
 ## Typing a shift's total
 
-Open the shift and find the Earnings card. Pick the platform, type Base pay, Gratuities and Bonus, and Orders if you want them. Choose Save total.
+Open the shift and find the Earnings card. Pick the platform, type Base pay, Tips and Bonus, and Orders if you want them. Choose Save total.
 
-It is one figure per platform for the whole shift. Saving again for the same platform sets those three amounts to what you typed this time. An empty box counts as zero.
+It is one figure per platform for the whole shift. Each row shows its total and a breakdown of base pay, tips, and any bonus, app fees or corrections. An empty box counts as zero.
+
+To change a total you entered, choose Edit beside that platform, update the boxes, and choose Update for that platform (or Cancel to leave it as it was). Saving again for the same platform sets those three amounts to what you typed this time.
 
 Remove, next to a platform, deletes everything entered for that platform on that shift, its lines included.
 
 ## Lines for fees, cash and payouts
 
-Choose "Add a cash order, fee or payout line". Pick the platform and the kind, type the amount without a sign, and choose Add line. A line cannot be edited. To fix one, remove it and add it again.
+The extra line form stays folded behind "Add a cash order, fee or payout line" so standard shift totals stay uncluttered. Any fees, tax withheld, cash collected and balance already recorded stay visible above that button.
+
+Choose "Add a cash order, fee or payout line". Pick the platform and the kind, type the amount without a sign, and choose Add line. Choose Done to fold the form away again. A line cannot be edited. To fix one, remove it and add it again.
 
 | Kind                     | What it is                                | In your earnings  |
 | ------------------------ | ----------------------------------------- | ----------------- |

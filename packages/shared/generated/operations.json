@@ -1,0 +1,2961 @@
+[
+  {
+    "operationId": "getHealth",
+    "method": "GET",
+    "path": "/healthz",
+    "module": "core",
+    "tags": [
+      "system"
+    ],
+    "summary": "Liveness check (unauthenticated, reveals nothing else)",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "getSetupStatus",
+    "method": "GET",
+    "path": "/setup/status",
+    "module": "core",
+    "tags": [
+      "setup"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "createOwner",
+    "method": "POST",
+    "path": "/setup",
+    "module": "core",
+    "tags": [
+      "setup"
+    ],
+    "summary": "Create the owner account. Works only while no users exist.",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/SetupRequest"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "confirmRecoveryKey",
+    "method": "POST",
+    "path": "/setup/confirm",
+    "module": "core",
+    "tags": [
+      "setup"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "last6"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "last6": {
+                "type": "string",
+                "minLength": 6,
+                "maxLength": 6
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "restoreOnFreshInstance",
+    "method": "POST",
+    "path": "/setup/restore",
+    "module": "backup",
+    "tags": [
+      "setup"
+    ],
+    "summary": "Restore a backup onto a fresh instance. Refused if any user exists (use milewage-cli restore).",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "multipart/form-data": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "file",
+              "recovery_key"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "contentMediaType": "application/octet-stream",
+                "description": "The .db.gz.age backup file (up to 512 MiB on this route only)."
+              },
+              "recovery_key": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "listCountries",
+    "method": "GET",
+    "path": "/countries",
+    "module": "core",
+    "tags": [
+      "countries"
+    ],
+    "summary": "The countries a driver may choose, with their regions and what each supports (plan 21 section 3.9). Public, so first-run setup can list them.",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "getErrorType",
+    "method": "GET",
+    "path": "/errors/{code}",
+    "module": "core",
+    "tags": [
+      "system"
+    ],
+    "summary": "What an error code means. This is where the `type` URI of a problem points. Public.",
+    "parameters": [
+      {
+        "name": "code",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "An error code such as shift_finalized."
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "login",
+    "method": "POST",
+    "path": "/auth/login",
+    "module": "core",
+    "tags": [
+      "auth"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "username",
+              "password"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "password": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "resetPassword",
+    "method": "POST",
+    "path": "/auth/reset-password",
+    "module": "core",
+    "tags": [
+      "auth"
+    ],
+    "summary": "Forgot the password. The recovery key proves it is the owner; sets a new password, signs out every browser and signs this one in. 5 wrong keys per client and 20 in all per 15 minutes.",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "recovery_key",
+              "new_password"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "recovery_key": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "AGE-SECRET-KEY-1…, as shown at setup. Never stored."
+              },
+              "new_password": {
+                "type": "string",
+                "minLength": 10
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "logout",
+    "method": "POST",
+    "path": "/auth/logout",
+    "module": "core",
+    "tags": [
+      "auth"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "changePassword",
+    "method": "POST",
+    "path": "/auth/password",
+    "module": "core",
+    "tags": [
+      "auth"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "current_password",
+              "new_password"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "current_password": {
+                "type": "string"
+              },
+              "new_password": {
+                "type": "string",
+                "minLength": 10
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "createPairingToken",
+    "method": "POST",
+    "path": "/pairing-tokens",
+    "module": "devices",
+    "tags": [
+      "devices"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": {
+      "required": false,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "base_url": {
+                "type": "string",
+                "description": "The driver's correction of the address (plan 19 section 3.2): an absolute https URL with no path, query or credentials; plain http only to a home address (plan 28: private IPv4 and IPv6 ranges, .local, .lan, .home.arpa), which then becomes home_url, or anywhere on a development server."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "getAppInfo",
+    "method": "GET",
+    "path": "/app",
+    "module": "devices",
+    "tags": [
+      "devices"
+    ],
+    "summary": "What the public download page shows (no sign-in, the phone has no account yet). The app file is looked at on every request, so a new one is offered without a restart.",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "downloadAndroidApp",
+    "method": "GET",
+    "path": "/app/android.apk",
+    "module": "devices",
+    "tags": [
+      "devices"
+    ],
+    "summary": "The Android app this server hands out (plan 24 Q2). No sign-in. A 404 when the owner has not put the file in place (MILEWAGE_APK_PATH, default <config>/milewage.apk).",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "checkAndroidApp",
+    "method": "HEAD",
+    "path": "/app/android.apk",
+    "module": "devices",
+    "tags": [
+      "devices"
+    ],
+    "summary": "Whether the app file is there, without downloading it (the web shows Get the app only then).",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "redeemPairingToken",
+    "method": "POST",
+    "path": "/pairing/redeem",
+    "module": "devices",
+    "tags": [
+      "devices"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "token",
+              "device_name",
+              "platform"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "device_name": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "platform": {
+                "enum": [
+                  "android",
+                  "ios"
+                ]
+              },
+              "app_version": {
+                "type": "string",
+                "maxLength": 32
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "listDevices",
+    "method": "GET",
+    "path": "/devices",
+    "module": "devices",
+    "tags": [
+      "devices"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "revokeDevice",
+    "method": "DELETE",
+    "path": "/devices/{id}",
+    "module": "devices",
+    "tags": [
+      "devices"
+    ],
+    "summary": "Revoke a device. Its next request returns 401 device_revoked.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "renameDevice",
+    "method": "PATCH",
+    "path": "/devices/{id}",
+    "module": "devices",
+    "tags": [
+      "devices"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 64
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "listMcpTokens",
+    "method": "GET",
+    "path": "/mcp/tokens",
+    "module": "mcp",
+    "tags": [
+      "mcp"
+    ],
+    "summary": "Assistant access tokens, newest first. Raw token secrets are never returned after creation.",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "createMcpToken",
+    "method": "POST",
+    "path": "/mcp/tokens",
+    "module": "mcp",
+    "tags": [
+      "mcp"
+    ],
+    "summary": "Create an assistant access token. The raw `token` secret is returned once; only its SHA-256 hash is stored.",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "name",
+              "scope"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "scope": {
+                "$ref": "#/$defs/McpScope"
+              },
+              "expires_in_days": {
+                "enum": [
+                  30,
+                  90,
+                  365,
+                  null
+                ],
+                "description": "Default 90; null never expires."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "revokeMcpToken",
+    "method": "DELETE",
+    "path": "/mcp/tokens/{id}",
+    "module": "mcp",
+    "tags": [
+      "mcp"
+    ],
+    "summary": "Revoke an assistant token immediately (idempotent).",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "replaceMcpToken",
+    "method": "POST",
+    "path": "/mcp/tokens/{id}/replace",
+    "module": "mcp",
+    "tags": [
+      "mcp"
+    ],
+    "summary": "Rotate an active assistant token's secret while keeping its name, scope, expiry and audit history.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "listMcpAudit",
+    "method": "GET",
+    "path": "/mcp/audit",
+    "module": "mcp",
+    "tags": [
+      "mcp"
+    ],
+    "summary": "Recent mutating tool calls made by assistant tokens, newest first (up to 100).",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "getSettings",
+    "method": "GET",
+    "path": "/settings",
+    "module": "core",
+    "tags": [
+      "settings"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "updateSettings",
+    "method": "PATCH",
+    "path": "/settings",
+    "module": "core",
+    "tags": [
+      "settings"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/SettingsPatch"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "listOwnMileageRates",
+    "method": "GET",
+    "path": "/own-mileage-rates",
+    "module": "core",
+    "tags": [
+      "settings"
+    ],
+    "summary": "Your mileage rates with their dates, oldest first (ADR 0007). Each is in force from its date until the next. They value mileage from their date when settings.use_own_mileage_rate is true, or where the country has no rates. Web session only.",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "createOwnMileageRate",
+    "method": "POST",
+    "path": "/own-mileage-rates",
+    "module": "core",
+    "tags": [
+      "settings"
+    ],
+    "summary": "Add a rate from a date. One rate per day, and one without a date (\"from the start\").",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/DatedOwnMileageRateCreate"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "deleteOwnMileageRate",
+    "method": "DELETE",
+    "path": "/own-mileage-rates/{id}",
+    "module": "core",
+    "tags": [
+      "settings"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "updateOwnMileageRate",
+    "method": "PATCH",
+    "path": "/own-mileage-rates/{id}",
+    "module": "core",
+    "tags": [
+      "settings"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/DatedOwnMileageRatePatch"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "listVehicles",
+    "method": "GET",
+    "path": "/vehicles",
+    "module": "core",
+    "tags": [
+      "vehicles"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "include_archived",
+        "in": "query",
+        "schema": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "createVehicle",
+    "method": "POST",
+    "path": "/vehicles",
+    "module": "core",
+    "tags": [
+      "vehicles"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/VehicleCreate"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "updateVehicle",
+    "method": "PATCH",
+    "path": "/vehicles/{id}",
+    "module": "core",
+    "tags": [
+      "vehicles"
+    ],
+    "summary": "Rename, edit details, or archive/unarchive. Vehicles are never deleted. Archiving the default vehicle clears the default.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "kind": {
+                "$ref": "#/$defs/VehicleKind"
+              },
+              "archived": {
+                "type": "boolean"
+              },
+              "make": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 64
+              },
+              "model": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 64
+              },
+              "year": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1900,
+                "maximum": 2100
+              },
+              "plate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 16
+              },
+              "power": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/VehiclePower"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ownership": {
+                "$ref": "#/$defs/VehicleOwnership"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "listOdometerReadings",
+    "method": "GET",
+    "path": "/odometer",
+    "module": "core",
+    "tags": [
+      "vehicles"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "vehicle_id",
+        "in": "query",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      {
+        "name": "kind",
+        "in": "query",
+        "schema": {
+          "$ref": "#/$defs/OdometerKind"
+        }
+      },
+      {
+        "$ref": "#/components/parameters/From"
+      },
+      {
+        "$ref": "#/components/parameters/To"
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "createYearOdometerReading",
+    "method": "POST",
+    "path": "/odometer",
+    "module": "core",
+    "tags": [
+      "vehicles"
+    ],
+    "summary": "Record a fiscal-year start or end reading (CRA). Shift readings use the PUT route.",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "vehicle_id",
+              "kind",
+              "reading_m",
+              "recorded_at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "vehicle_id": {
+                "type": "integer"
+              },
+              "kind": {
+                "enum": [
+                  "year_start",
+                  "year_end"
+                ]
+              },
+              "reading_m": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "recorded_at": {
+                "$ref": "#/$defs/EpochMs"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "deleteOdometerReading",
+    "method": "DELETE",
+    "path": "/odometer/{id}",
+    "module": "core",
+    "tags": [
+      "vehicles"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "updateOdometerReading",
+    "method": "PATCH",
+    "path": "/odometer/{id}",
+    "module": "core",
+    "tags": [
+      "vehicles"
+    ],
+    "summary": "Correct a reading's value or time. A reading of a finalized shift is 409 shift_finalized.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "reading_m": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "recorded_at": {
+                "$ref": "#/$defs/EpochMs"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "listShifts",
+    "method": "GET",
+    "path": "/shifts",
+    "module": "core",
+    "tags": [
+      "shifts"
+    ],
+    "summary": "List shifts. A device sees only shifts started in the last 14 days.",
+    "parameters": [
+      {
+        "name": "status",
+        "in": "query",
+        "schema": {
+          "$ref": "#/$defs/ShiftStatus"
+        }
+      },
+      {
+        "name": "vehicle_id",
+        "in": "query",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      {
+        "$ref": "#/components/parameters/From"
+      },
+      {
+        "$ref": "#/components/parameters/To"
+      },
+      {
+        "$ref": "#/components/parameters/Limit"
+      },
+      {
+        "$ref": "#/components/parameters/Cursor"
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "startShift",
+    "method": "POST",
+    "path": "/shifts",
+    "module": "core",
+    "tags": [
+      "shifts"
+    ],
+    "summary": "Start a shift. Idempotent on client_id.",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/ShiftStart"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "getShift",
+    "method": "GET",
+    "path": "/shifts/{ref}",
+    "module": "core",
+    "tags": [
+      "shifts"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "purgeShift",
+    "method": "DELETE",
+    "path": "/shifts/{ref}",
+    "module": "core",
+    "tags": [
+      "shifts"
+    ],
+    "summary": "Permanently delete a shift and everything under it. The web (after its confirm) calls it for any shift. A paired phone may call it only for a very short shift (under 2 minutes, under 160 m, no earnings, costs, expenses or manual trips: the `very_short_shift` rule), after it was ended, within its 14-day window; any other shift is 403 scope_forbidden for a phone. An active shift is 409 shift_not_ended; a shift under 7 years old without confirm_recent=true is 422.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      },
+      {
+        "name": "confirm_recent",
+        "in": "query",
+        "description": "Required as true when the shift is under 7 years old (07 section 4.2).",
+        "schema": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "updateShift",
+    "method": "PATCH",
+    "path": "/shifts/{ref}",
+    "module": "core",
+    "tags": [
+      "shifts"
+    ],
+    "summary": "Edit notes, vehicle, or (web only) the start and end time of an ended shift. A time change recomputes the shift like Recalculate (the points inside the new window count). A running shift is 409 shift_not_ended, a finalized one 409 shift_finalized, an end before the start 422, and with the raw points archived 409 not_recomputable.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "notes": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 2000
+              },
+              "vehicle_id": {
+                "type": "integer"
+              },
+              "started_at": {
+                "$ref": "#/$defs/EpochMs"
+              },
+              "ended_at": {
+                "$ref": "#/$defs/EpochMs"
+              },
+              "updated_at": {
+                "$ref": "#/$defs/EpochMs"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "endShift",
+    "method": "POST",
+    "path": "/shifts/{ref}/end",
+    "module": "core",
+    "tags": [
+      "shifts"
+    ],
+    "summary": "End a shift and compute trips and totals. Idempotent.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "ended_at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "ended_at": {
+                "$ref": "#/$defs/EpochMs"
+              },
+              "manifest": {
+                "$ref": "#/$defs/PointManifest"
+              },
+              "phone_result": {
+                "$ref": "#/$defs/PhoneResult"
+              },
+              "interruptions": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/$defs/Interruption"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "finalizeShift",
+    "method": "POST",
+    "path": "/shifts/{ref}/finalize",
+    "module": "core",
+    "tags": [
+      "shifts"
+    ],
+    "summary": "Mark the shift as reviewed. Makes it eligible for raw-point archiving; further points are refused.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "recalculateShift",
+    "method": "POST",
+    "path": "/shifts/{ref}/recalculate",
+    "module": "core",
+    "tags": [
+      "shifts"
+    ],
+    "summary": "Recompute trips and totals with the current algorithm (bumps calc_version). A finalized shift returns 409 shift_finalized; the dry-run comparison report is CLI only (14 section 11).",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "setShiftOdometer",
+    "method": "PUT",
+    "path": "/shifts/{ref}/odometer/{kind}",
+    "module": "core",
+    "tags": [
+      "shifts"
+    ],
+    "summary": "Set the shift's start or end odometer reading. Idempotent on (shift, kind).",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      },
+      {
+        "name": "kind",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "enum": [
+            "shift_start",
+            "shift_end"
+          ]
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "reading_m",
+              "recorded_at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "reading_m": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "recorded_at": {
+                "$ref": "#/$defs/EpochMs"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "getShiftRoute",
+    "method": "GET",
+    "path": "/shifts/{ref}/route",
+    "module": "tracking",
+    "tags": [
+      "shifts"
+    ],
+    "summary": "Compact columnar route for the shift's map (raw points, or the archive after retention).",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "listShiftTrips",
+    "method": "GET",
+    "path": "/shifts/{ref}/trips",
+    "module": "core",
+    "tags": [
+      "trips"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "deleteManualTrip",
+    "method": "DELETE",
+    "path": "/trips/{id}",
+    "module": "core",
+    "tags": [
+      "trips"
+    ],
+    "summary": "Delete a manual trip only (auto trips return 409 trip_not_editable).",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "updateTrip",
+    "method": "PATCH",
+    "path": "/trips/{id}",
+    "module": "core",
+    "tags": [
+      "trips"
+    ],
+    "summary": "Change kind or purpose. Distance of an auto trip cannot be changed (07 D14).",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "active",
+                  "deadhead",
+                  "personal"
+                ]
+              },
+              "purpose": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "putManualTrip",
+    "method": "PUT",
+    "path": "/shifts/{ref}/trips/{client_id}",
+    "module": "core",
+    "tags": [
+      "trips"
+    ],
+    "summary": "Add or edit a trip the phone failed to record (source = manual). Distance is typed in. Idempotent on client_id; last-writer-wins on edited_at; X-MileWage-Applied says whether it applied.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      },
+      {
+        "name": "client_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/ManualTripPut"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "putTripOverride",
+    "method": "PUT",
+    "path": "/shifts/{ref}/trip-overrides/{trip_key}",
+    "module": "tracking",
+    "tags": [
+      "trips"
+    ],
+    "summary": "Idempotent reclassification or re-description of an auto trip, stored apart from the derived trip so a recompute cannot erase it.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      },
+      {
+        "name": "trip_key",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "URL-encoded; format <shift client_id>:<segment start epoch ms>:<original_kind> (14 section 6.4)."
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/TripOverridePut"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "pullChanges",
+    "method": "GET",
+    "path": "/sync/changes",
+    "module": "sync",
+    "tags": [
+      "sync"
+    ],
+    "summary": "Changes since a cursor within the caller's read window (web edits, recalculations, deletes).",
+    "parameters": [
+      {
+        "name": "after",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        }
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 200
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "listShiftStops",
+    "method": "GET",
+    "path": "/shifts/{ref}/stops",
+    "module": "stops",
+    "tags": [
+      "stops"
+    ],
+    "summary": "The shift's auto-detected stops (14 section 6), each with confidence, estimated role and any web label. Web only. 404 when the stops setting is off.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "putStopLabel",
+    "method": "PUT",
+    "path": "/shifts/{ref}/stop-labels/{stop_key}",
+    "module": "stops",
+    "tags": [
+      "stops"
+    ],
+    "summary": "Optional, web only. Label a detected stop; idempotent, last-writer-wins on edited_at. Recomputes the shift (the estimate may change; total business distance never does).",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      },
+      {
+        "name": "stop_key",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "URL-encoded; format <shift client_id>:<anchor fix epoch ms>:stop (14 section 6.2)."
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/StopLabelPut"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "deleteStopLabel",
+    "method": "DELETE",
+    "path": "/shifts/{ref}/stop-labels/{stop_key}",
+    "module": "stops",
+    "tags": [
+      "stops"
+    ],
+    "summary": "Clear a stop's label; the engine's estimate applies again.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      },
+      {
+        "name": "stop_key",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "URL-encoded; format <shift client_id>:<anchor fix epoch ms>:stop (14 section 6.2)."
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "uploadTelemetryBatch",
+    "method": "POST",
+    "path": "/telemetry/batch",
+    "module": "tracking",
+    "tags": [
+      "telemetry"
+    ],
+    "summary": "Upload up to 200 breadcrumb points for one shift. Safe to retry (idempotent on device_id + seq).",
+    "parameters": [
+      {
+        "name": "Content-Encoding",
+        "in": "header",
+        "schema": {
+          "enum": [
+            "gzip",
+            "identity"
+          ]
+        }
+      },
+      {
+        "name": "X-Client-Time",
+        "in": "header",
+        "schema": {
+          "type": "integer"
+        },
+        "description": "Phone clock",
+        "epoch ms.": null
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/TelemetryBatch"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "getSummary",
+    "method": "GET",
+    "path": "/summary",
+    "module": "core",
+    "tags": [
+      "system"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/From"
+      },
+      {
+        "$ref": "#/components/parameters/To"
+      },
+      {
+        "name": "platform",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,32}$"
+        },
+        "description": "Filters earnings only; distance is not split by platform (platform_filter says so)."
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "getSummarySeries",
+    "method": "GET",
+    "path": "/summary/series",
+    "module": "core",
+    "tags": [
+      "system"
+    ],
+    "summary": "The summary's figures per day or per month, every slot of the range included (the dashboard's charts and the Shifts page's bars). At most 366 days by day, two years by month.",
+    "parameters": [
+      {
+        "name": "from",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      {
+        "name": "to",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      {
+        "name": "bucket",
+        "in": "query",
+        "schema": {
+          "enum": [
+            "day",
+            "month"
+          ],
+          "default": "day"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "listPlatforms",
+    "method": "GET",
+    "path": "/platforms",
+    "module": "platforms",
+    "tags": [
+      "platforms"
+    ],
+    "summary": "Built-in platforms of the country merged with the driver's overrides and custom ones, in sort order.",
+    "parameters": [
+      {
+        "name": "include_inactive",
+        "in": "query",
+        "schema": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "putPlatform",
+    "method": "PUT",
+    "path": "/platforms/{slug}",
+    "module": "platforms",
+    "tags": [
+      "platforms"
+    ],
+    "summary": "Create a custom platform or override a built-in's active, sort, target, colour and emoji (label only on a custom one). Idempotent.",
+    "parameters": [
+      {
+        "name": "slug",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,32}$"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/PlatformPut"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "deletePlatform",
+    "method": "DELETE",
+    "path": "/platforms/{slug}",
+    "module": "platforms",
+    "tags": [
+      "platforms"
+    ],
+    "summary": "Delete a custom platform that no label or earnings row uses (else 409 platform_in_use; deactivate instead). A built-in's override is reset.",
+    "parameters": [
+      {
+        "name": "slug",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,32}$"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "listShiftEarnings",
+    "method": "GET",
+    "path": "/shifts/{ref}/earnings",
+    "module": "earnings",
+    "tags": [
+      "earnings"
+    ],
+    "summary": "Typed rows, the stop-label breakdown per platform, and the effective figure per platform.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "putShiftEarnings",
+    "method": "PUT",
+    "path": "/shifts/{ref}/earnings/{platform}",
+    "module": "earnings",
+    "tags": [
+      "earnings"
+    ],
+    "summary": "Idempotent upsert of the driver's total for one platform. The shift must be ended or finalized. Replaces that platform's label sum unless the server is set to add them.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      },
+      {
+        "name": "platform",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,32}$"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/ShiftEarningsPut"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "deleteShiftEarnings",
+    "method": "DELETE",
+    "path": "/shifts/{ref}/earnings/{platform}",
+    "module": "earnings",
+    "tags": [
+      "earnings"
+    ],
+    "summary": "Remove the typed row (idempotent); the platform's labels apply again.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      },
+      {
+        "name": "platform",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,32}$"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "addEarningEntry",
+    "method": "POST",
+    "path": "/shifts/{ref}/earnings/{platform}/entries",
+    "module": "earnings",
+    "tags": [
+      "earnings"
+    ],
+    "summary": "Add one entry (plan 22) to the platform's row, creating the row if missing. The shift must be ended or finalized. The amount's sign must match the type (422 otherwise).",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      },
+      {
+        "name": "platform",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,32}$"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/EarningEntryCreate"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "deleteEarningEntry",
+    "method": "DELETE",
+    "path": "/shifts/{ref}/earnings/{platform}/entries/{id}",
+    "module": "earnings",
+    "tags": [
+      "earnings"
+    ],
+    "summary": "Remove one entry (idempotent). The row stays; with no entries its total is 0. There is no edit; delete and add again.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Ref"
+      },
+      {
+        "name": "platform",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,32}$"
+        }
+      },
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "listExpenses",
+    "method": "GET",
+    "path": "/expenses",
+    "module": "expenses",
+    "tags": [
+      "expenses"
+    ],
+    "summary": "Expenses newest first; templates=true lists the recurring reminders instead.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/From"
+      },
+      {
+        "$ref": "#/components/parameters/To"
+      },
+      {
+        "name": "category",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "deductible",
+        "in": "query",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "vehicle_id",
+        "in": "query",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      {
+        "name": "shift_id",
+        "in": "query",
+        "schema": {
+          "type": "integer"
+        },
+        "description": "The expenses linked to one shift (its parking and tolls on the shift page)."
+      },
+      {
+        "name": "templates",
+        "in": "query",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
+        "$ref": "#/components/parameters/Limit"
+      },
+      {
+        "$ref": "#/components/parameters/Cursor"
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "createExpense",
+    "method": "POST",
+    "path": "/expenses",
+    "module": "expenses",
+    "tags": [
+      "expenses"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/ExpenseCreate"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "getExpenseTotals",
+    "method": "GET",
+    "path": "/expenses/totals",
+    "module": "expenses",
+    "tags": [
+      "expenses"
+    ],
+    "summary": "Deductible against total spend for a calendar year, per category.",
+    "parameters": [
+      {
+        "name": "year",
+        "in": "query",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "listExpenseMerchants",
+    "method": "GET",
+    "path": "/expenses/merchants",
+    "module": "expenses",
+    "tags": [
+      "expenses"
+    ],
+    "summary": "Distinct merchants starting with q, newest first (autocomplete).",
+    "parameters": [
+      {
+        "name": "q",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "getDueExpenses",
+    "method": "GET",
+    "path": "/expenses/due",
+    "module": "expenses",
+    "tags": [
+      "expenses"
+    ],
+    "summary": "Recurring templates due today or earlier and not snoozed.",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "listExpenseCategories",
+    "method": "GET",
+    "path": "/expenses/categories",
+    "module": "expenses",
+    "tags": [
+      "expenses"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "getExpense",
+    "method": "GET",
+    "path": "/expenses/{id}",
+    "module": "expenses",
+    "tags": [
+      "expenses"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "deleteExpense",
+    "method": "DELETE",
+    "path": "/expenses/{id}",
+    "module": "expenses",
+    "tags": [
+      "expenses"
+    ],
+    "summary": "Delete. Deleting a template keeps its occurrences.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "updateExpense",
+    "method": "PATCH",
+    "path": "/expenses/{id}",
+    "module": "expenses",
+    "tags": [
+      "expenses"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/ExpensePatch"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "confirmDueExpense",
+    "method": "POST",
+    "path": "/expenses/{id}/occurrences",
+    "module": "expenses",
+    "tags": [
+      "expenses"
+    ],
+    "summary": "Create one occurrence of a recurring template on the given date and move the template's next_due one interval on.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "spent_on"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "spent_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "amount_cents": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "snoozeExpense",
+    "method": "PUT",
+    "path": "/expenses/{id}/snooze",
+    "module": "expenses",
+    "tags": [
+      "expenses"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "until"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "until": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "getExpenseReceipt",
+    "method": "GET",
+    "path": "/expenses/{id}/receipt",
+    "module": "receipts",
+    "tags": [
+      "receipts"
+    ],
+    "summary": "The receipt file, streamed with its stored type.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "putExpenseReceipt",
+    "method": "PUT",
+    "path": "/expenses/{id}/receipt",
+    "module": "receipts",
+    "tags": [
+      "receipts"
+    ],
+    "summary": "Upload or replace the one receipt of an expense (JPEG, PNG, WebP or PDF, 10 MB at most). The server removes GPS data from a JPEG, PNG or WebP photo (a PDF is stored as it is) and checks the bytes against the declared type. Web session only.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "image/jpeg": {
+          "schema": {
+            "type": "string",
+            "format": "binary"
+          }
+        },
+        "image/png": {
+          "schema": {
+            "type": "string",
+            "format": "binary"
+          }
+        },
+        "image/webp": {
+          "schema": {
+            "type": "string",
+            "format": "binary"
+          }
+        },
+        "application/pdf": {
+          "schema": {
+            "type": "string",
+            "format": "binary"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "deleteExpenseReceipt",
+    "method": "DELETE",
+    "path": "/expenses/{id}/receipt",
+    "module": "receipts",
+    "tags": [
+      "receipts"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "getTaxYear",
+    "method": "GET",
+    "path": "/tax/{year}",
+    "module": "tax",
+    "tags": [
+      "tax"
+    ],
+    "summary": "The estimate for a tax year with its working, deadlines, slip alerts and the jar balance. supported=false for a country without a pack.",
+    "parameters": [
+      {
+        "name": "year",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2100
+        }
+      },
+      {
+        "name": "collected_cents",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "description": "Sales tax the driver collected",
+        "typed (nothing is inferred).": null
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "updateTaxYear",
+    "method": "PUT",
+    "path": "/tax/{year}",
+    "module": "tax",
+    "tags": [
+      "tax"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "year",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2100
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "set_aside_bp": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "sales_tax_registered": {
+                "type": "boolean"
+              },
+              "pays_instalments": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "getTaxJar",
+    "method": "GET",
+    "path": "/tax/{year}/jar",
+    "module": "tax",
+    "tags": [
+      "tax"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "year",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2100
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "addTaxJarEntry",
+    "method": "POST",
+    "path": "/tax/{year}/jar",
+    "module": "tax",
+    "tags": [
+      "tax"
+    ],
+    "summary": "Add to or take from the manual set-aside ledger. Nothing moves real money.",
+    "parameters": [
+      {
+        "name": "year",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2100
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "amount_cents"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "amount_cents": {
+                "type": "integer",
+                "description": "Positive = set aside",
+                "negative = withdrawn; not zero.": null
+              },
+              "entered_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 200
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "deleteTaxJarEntry",
+    "method": "DELETE",
+    "path": "/tax/jar/{id}",
+    "module": "tax",
+    "tags": [
+      "tax"
+    ],
+    "summary": "",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "getVehicleTaxYear",
+    "method": "GET",
+    "path": "/vehicles/{id}/tax-years/{year}",
+    "module": "tax",
+    "tags": [
+      "tax"
+    ],
+    "summary": "How the vehicle is deducted in the year. Without a saved row the country default (standard mileage) applies.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      {
+        "name": "year",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2100
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "putVehicleTaxYear",
+    "method": "PUT",
+    "path": "/vehicles/{id}/tax-years/{year}",
+    "module": "tax",
+    "tags": [
+      "tax"
+    ],
+    "summary": "Choose standard mileage or actual expenses. actual_expenses makes the mileage deduction value null for the vehicle and year. The rate fields are stored and returned but not applied.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      {
+        "name": "year",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2100
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "method"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "method": {
+                "enum": [
+                  "standard_mileage",
+                  "actual_expenses"
+                ]
+              },
+              "rate1_milli": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "rate2_milli": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "threshold_m": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "deleteVehicleTaxYear",
+    "method": "DELETE",
+    "path": "/vehicles/{id}/tax-years/{year}",
+    "module": "tax",
+    "tags": [
+      "tax"
+    ],
+    "summary": "Return to the country default.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      {
+        "name": "year",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2100
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "exportData",
+    "method": "GET",
+    "path": "/exports/{format}",
+    "module": "exporters",
+    "tags": [
+      "exports"
+    ],
+    "summary": "Download a file from a registered exporter (csv, pdf, expenses, tax_summary). A disabled or unknown format returns 404. pdf is the mileage and expenses report for an accountant: from/to (at most 366 days) or year (the calendar year, as the tax summary), default this year.",
+    "parameters": [
+      {
+        "name": "format",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "enum": [
+            "csv",
+            "pdf",
+            "expenses",
+            "tax_summary"
+          ]
+        },
+        "description": "Only formats whose exporter is registered and enabled exist. expenses, tax_summary and pdf are reports over a period, not a selection of shifts: from/to are optional for them, year selects the tax year, format=json is for tax_summary only."
+      },
+      {
+        "$ref": "#/components/parameters/From"
+      },
+      {
+        "$ref": "#/components/parameters/To"
+      },
+      {
+        "name": "shift_id",
+        "in": "query",
+        "schema": {
+          "type": "integer"
+        },
+        "description": "Alternative to from/to."
+      },
+      {
+        "name": "vehicle_id",
+        "in": "query",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      {
+        "name": "level",
+        "in": "query",
+        "description": "CSV only.",
+        "schema": {
+          "enum": [
+            "trip",
+            "shift"
+          ],
+          "default": "trip"
+        }
+      },
+      {
+        "name": "year",
+        "in": "query",
+        "schema": {
+          "type": "integer"
+        },
+        "description": "Tax year for tax_summary and the default year of expenses."
+      },
+      {
+        "name": "category",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "expenses only."
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "schema": {
+          "enum": [
+            "csv",
+            "json"
+          ],
+          "default": "csv"
+        },
+        "description": "tax_summary only."
+      },
+      {
+        "name": "paper",
+        "in": "query",
+        "schema": {
+          "enum": [
+            "a4",
+            "letter"
+          ]
+        },
+        "description": "pdf only. Default: US Letter where the country uses it (Unicode CLDR), A4 elsewhere."
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "listBackups",
+    "method": "GET",
+    "path": "/backups",
+    "module": "backup",
+    "tags": [
+      "backups"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "runBackup",
+    "method": "POST",
+    "path": "/backups",
+    "module": "backup",
+    "tags": [
+      "backups"
+    ],
+    "summary": "Run a verified backup now (rate-limited to once per 15 minutes).",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "downloadBackup",
+    "method": "GET",
+    "path": "/backups/{id}/download",
+    "module": "backup",
+    "tags": [
+      "backups"
+    ],
+    "summary": "Download the encrypted backup file. Also resets the 30-day off-site reminder.",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "setOffsiteAck",
+    "method": "PUT",
+    "path": "/backups/offsite-ack",
+    "module": "backup",
+    "tags": [
+      "backups"
+    ],
+    "summary": "Set the 'my backup folder is synced elsewhere' flag (re-asked every 90 days).",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "synced_elsewhere"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "synced_elsewhere": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "createRecoveryKey",
+    "method": "POST",
+    "path": "/backups/recovery-key",
+    "module": "backup",
+    "tags": [
+      "backups"
+    ],
+    "summary": "Make a new recovery key (10 section 9). Needs the owner's password. Backups keep using the old key until the new one is confirmed.",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/NewRecoveryKeyRequest"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "confirmNewRecoveryKey",
+    "method": "POST",
+    "path": "/backups/recovery-key/confirm",
+    "module": "backup",
+    "tags": [
+      "backups"
+    ],
+    "summary": "Confirm the new recovery key; backups switch to it and one backup is made with it at once.",
+    "parameters": [],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "last6"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "last6": {
+                "type": "string",
+                "minLength": 6,
+                "maxLength": 6
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "getSystemStatus",
+    "method": "GET",
+    "path": "/system/status",
+    "module": "core",
+    "tags": [
+      "system"
+    ],
+    "summary": "",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "getHealthChecks",
+    "method": "GET",
+    "path": "/health/checks",
+    "module": "core",
+    "tags": [
+      "system"
+    ],
+    "summary": "What the server can check from inside its container, and what the update check found. Web session only. Host-level things (Docker, ports, Tailscale) are not visible from here and are not reported.",
+    "parameters": [
+      {
+        "name": "client_time",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "description": "The browser's own clock in epoch milliseconds. When present the report includes a clock check."
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "runUpdateCheck",
+    "method": "POST",
+    "path": "/health/update-check",
+    "module": "core",
+    "tags": [
+      "system"
+    ],
+    "summary": "Ask GitHub's public releases API for the newest version now (\"Check now\"). Sends no data about the owner. A failure is not an error response; it is the result's state and the Health page's update check. Runs even while the daily check is switched off, because the owner asked. Web session only.",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "listDiagnosticEvents",
+    "method": "GET",
+    "path": "/diagnostics/events",
+    "module": "diagnostics",
+    "tags": [
+      "diagnostics"
+    ],
+    "summary": "Filtered, cursor-paginated diagnostics events. Web only.",
+    "parameters": [
+      {
+        "name": "from_at",
+        "in": "query",
+        "schema": {
+          "$ref": "#/$defs/EpochMs"
+        }
+      },
+      {
+        "name": "to_at",
+        "in": "query",
+        "schema": {
+          "$ref": "#/$defs/EpochMs"
+        }
+      },
+      {
+        "name": "kind",
+        "in": "query",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "style": "form",
+        "explode": true
+      },
+      {
+        "name": "src",
+        "in": "query",
+        "schema": {
+          "enum": [
+            "phone_native",
+            "phone_js",
+            "server",
+            "web"
+          ]
+        }
+      },
+      {
+        "name": "device_id",
+        "in": "query",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      {
+        "name": "shift",
+        "in": "query",
+        "description": "Shift client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "level",
+        "in": "query",
+        "schema": {
+          "enum": [
+            "basic",
+            "verbose"
+          ]
+        }
+      },
+      {
+        "$ref": "#/components/parameters/Limit"
+      },
+      {
+        "$ref": "#/components/parameters/Cursor"
+      }
+    ],
+    "requestBody": null
+  },
+  {
+    "operationId": "ingestDiagnosticEvents",
+    "method": "POST",
+    "path": "/diagnostics/events",
+    "module": "diagnostics",
+    "tags": [
+      "diagnostics"
+    ],
+    "summary": "Upload diagnostics events (16). A device sends phone sources; a web session sends web errors only. Idempotent on (device, src, seq). Every event is validated against the allowlist schema; rejects are listed and never fail the batch.",
+    "parameters": [
+      {
+        "name": "Content-Encoding",
+        "in": "header",
+        "schema": {
+          "enum": [
+            "gzip",
+            "identity"
+          ]
+        }
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/$defs/DiagIngestRequest"
+          }
+        }
+      }
+    }
+  },
+  {
+    "operationId": "getDiagnosticsHealth",
+    "method": "GET",
+    "path": "/diagnostics/health",
+    "module": "diagnostics",
+    "tags": [
+      "diagnostics"
+    ],
+    "summary": "Tracking-health checks and score per paired device (last 7 shifts) and the server checks (16 section 10.1). Computed on read.",
+    "parameters": [],
+    "requestBody": null
+  },
+  {
+    "operationId": "downloadDebugBundle",
+    "method": "GET",
+    "path": "/diagnostics/bundle",
+    "module": "diagnostics",
+    "tags": [
+      "diagnostics"
+    ],
+    "summary": "Redacted debug bundle (16 section 10.2) - versions, health, per-shift summaries and re-validated events with relative times and pseudonymous ids.",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/From"
+      },
+      {
+        "$ref": "#/components/parameters/To"
+      },
+      {
+        "name": "shift",
+        "in": "query",
+        "description": "Shift client_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "requestBody": null
+  }
+]

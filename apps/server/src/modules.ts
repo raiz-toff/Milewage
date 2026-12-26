@@ -36,6 +36,9 @@ import { createSync } from './routes/sync';
 import { taxRoutes } from './routes/tax';
 import { shiftRouteRoutes } from './routes/shift-route';
 import { trackingRoutes } from './routes/tracking';
+import { createAuditPrune } from './mcp/audit';
+import { mcpEndpoint } from './mcp/endpoint';
+import { mcpTokenRoutes } from './mcp/tokens';
 
 /** What a module gives the server once it is wired. None of it exists while the module is off. */
 export interface ModuleParts {
@@ -211,6 +214,23 @@ export const serverModules = [
     name: 'sync',
     dependsOn: ['core', 'devices'],
     wire: (h) => createSync(h),
+  }),
+  /** MCP server (`POST /api/v1/mcp`) and assistant access tokens (`mwa_...`). On by default; locked until a token exists. */
+  serverModule({
+    name: 'mcp',
+    dependsOn: ['core'],
+    wire: (h) => {
+      const tokens = mcpTokenRoutes({ db: h.db, now: h.now, authn: h.authn });
+      const endpoint = mcpEndpoint({ db: h.db, now: h.now, authn: h.authn });
+      const prune = createAuditPrune(h.db, h.now, undefined, h.log);
+      return {
+        routes: (host) => {
+          tokens(host);
+          endpoint(host);
+        },
+        jobs: [prune.job],
+      };
+    },
   }),
   /** `GET /exports/{format}`; each format is a registered exporter (08 sections 11 and 16.3). */
   serverModule({

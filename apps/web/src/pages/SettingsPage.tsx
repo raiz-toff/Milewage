@@ -14,6 +14,7 @@ import { Button, Field, FormError, PrivacyLink, SelectField } from '../ui/form';
 import { PageHeader } from '../ui/layout';
 import { LinkRow, SectionNav } from '../ui/nav';
 import { Account } from './Account';
+import { AssistantsSection } from './Assistants';
 import { HealthSection, UpdatesSection } from './Health';
 import { PlatformsCard } from './Platforms';
 import { InstallSection } from '../pwa/Install';
@@ -72,9 +73,9 @@ export function changes(saved: Settings, draft: Draft): Patch {
 
 /** The read-only module list: what this server runs, so the driver can see why a screen is absent. */
 function ModuleFlags({ modules }: { modules: Settings['modules'] }) {
-  const flags = (['sync', 'devices', 'tracking', 'stops', 'diagnostics', 'platforms'] as const).map(
-    (k) => [k, modules[k]] as const,
-  );
+  const flags = (
+    ['sync', 'devices', 'tracking', 'stops', 'diagnostics', 'platforms', 'mcp'] as const
+  ).map((k) => [k, modules[k]] as const);
   return (
     <SettingsCard>
       <section aria-label="Modules" className="space-y-4">
@@ -116,6 +117,7 @@ type SectionId =
   | 'platforms'
   | 'tracking'
   | 'data'
+  | 'assistants'
   | 'health'
   | 'account'
   | 'modules';
@@ -134,7 +136,7 @@ interface Section {
   description: string;
   saves?: keyof typeof SAVES;
   /** Shown only when this module runs on the server. */
-  module?: 'platforms';
+  module?: 'platforms' | 'mcp';
 }
 
 /** The settings sections in groups, in order. One topic per section, one URL each. */
@@ -206,6 +208,14 @@ const GROUPS: { label: string; sections: Section[] }[] = [
         id: 'data',
         label: 'Your data',
         description: 'Where to find your backups and exports.',
+      },
+      {
+        id: 'assistants',
+        label: 'AI assistants',
+        description:
+          'Tokens for connecting AI assistants over MCP, and a log of every change they make.',
+        saves: 'own',
+        module: 'mcp',
       },
       {
         id: 'health',
@@ -627,6 +637,7 @@ export function SettingsPage() {
         </ul>
       </Card>
     ),
+    assistants: <AssistantsSection />,
     account: (
       <>
         <SettingsCard>

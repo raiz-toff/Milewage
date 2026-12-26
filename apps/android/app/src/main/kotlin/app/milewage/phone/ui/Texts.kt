@@ -22,6 +22,7 @@ import app.milewage.phone.logic.SetupStep
 import app.milewage.phone.logic.ShiftFlag
 import app.milewage.phone.logic.StartProblem
 import app.milewage.phone.logic.TrackingLine
+import app.milewage.phone.model.UpdateProblem
 import app.milewage.phone.logic.TripChoice
 
 /** The words for the decisions' types (package logic), all in strings.xml. A test checks every value has one. */
@@ -261,5 +262,19 @@ object Texts {
         AppTheme.SYSTEM -> R.string.theme_system
         AppTheme.LIGHT -> R.string.theme_light
         AppTheme.DARK -> R.string.theme_dark
+    }
+
+    @StringRes
+    fun updateProblem(p: UpdateProblem): Int = when (p) {
+        UpdateProblem.CHECK_FAILED -> R.string.update_err_check
+        UpdateProblem.DOWNLOAD_FAILED -> R.string.update_err_download
+        UpdateProblem.TOO_LARGE -> R.string.update_err_too_large
+        UpdateProblem.SIZE_MISMATCH -> R.string.update_err_size_mismatch
+        UpdateProblem.CORRUPT_APK -> R.string.update_err_corrupt
+        UpdateProblem.WRONG_PACKAGE -> R.string.update_err_wrong_package
+        UpdateProblem.NOT_NEWER_BUILD -> R.string.update_err_not_newer
+        UpdateProblem.SIGNATURE_MISMATCH -> R.string.update_err_signature
+        UpdateProblem.INSTALL_FAILED -> R.string.update_err_install
+        UpdateProblem.UNSUPPORTED_HOST -> R.string.update_err_host
     }
 }

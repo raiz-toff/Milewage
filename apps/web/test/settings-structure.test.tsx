@@ -31,6 +31,7 @@ describe('settings structure', () => {
       'Platforms',
       'Tracking and privacy',
       'Your data',
+      'AI assistants',
       'Health',
       'Account and security',
       'Server modules',
@@ -56,7 +57,7 @@ describe('settings structure', () => {
   });
 
   it('hides what is switched off on this server, in the list and by address', async () => {
-    open('/settings/platforms', { platforms: false });
+    open('/settings/platforms', { platforms: false, mcp: false });
     expect(await heading('Profile and region')).toBeTruthy();
     expect(await links()).toEqual([
       'Profile and region',

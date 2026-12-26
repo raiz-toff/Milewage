@@ -53,7 +53,7 @@ class FixMapperTest {
         val p = FixMapper.toRecordedFix("s", raw(accuracyM = 2.5f, speedMps = 0.25f, bearingDeg = 359.5f, altitudeM = -0.5), null)!!
         assertEquals(3L, p.accuracyM)
         assertEquals(3L, p.speedDmps)
-        assertEquals(360L, p.bearingDeg) // as the Expo tracker stored it
+        assertEquals(0L, p.bearingDeg) // 359.5 wraps to 0 (valid bearing is 0..359)
         assertEquals(0L, p.altitudeM)
     }
 

@@ -18,6 +18,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Direct/GitHub/server APK self-updates (stripped from Google Play builds via -Pmilewage.play=true). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Android 11+ hides other apps unless they are named: only Tailscale is (plan 19 section 3.5). -->
     <queries>
         <package android:name="com.tailscale.ipn" />
@@ -57,5 +60,14 @@
                 <data android:scheme="milewage" />
             </intent-filter>
         </activity>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.apkprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/apk_file_paths" />
+        </provider>
     </application>
 </manifest>

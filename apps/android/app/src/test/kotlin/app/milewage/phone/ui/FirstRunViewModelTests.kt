@@ -25,6 +25,14 @@ import app.milewage.phone.ui.firstrun.ConnectViewModel
 import app.milewage.phone.ui.firstrun.SetupViewModel
 import app.milewage.phone.ui.firstrun.TailscaleState
 import app.milewage.phone.ui.firstrun.TailscaleViewModel
+import app.milewage.core.update.AvailableUpdate
+import app.milewage.core.update.ReleaseSource
+import app.milewage.phone.model.DownloadOutcome
+import app.milewage.phone.model.InstallLaunchOutcome
+import app.milewage.phone.model.UpdateCheckResult
+import app.milewage.phone.model.UpdateProblem
+import app.milewage.phone.support.FakeUpdatePort
+import app.milewage.phone.ui.settings.AppUpdateState
 import app.milewage.phone.ui.settings.SettingsEvent
 import app.milewage.phone.ui.settings.SettingsViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -175,8 +183,9 @@ class SettingsViewModelTest : VmTest() {
     private val data = FakeShiftData()
     private val tracking = FakeTrackingSettings()
     private val looks = FakeAppearance()
+    private val updater = FakeUpdatePort()
 
-    private fun vm() = SettingsViewModel(pairing, net, data, tracking, looks)
+    private fun vm() = SettingsViewModel(pairing, net, data, tracking, looks, updater, "0.3.1")
 
     @Test
     fun `shows both host names, the address in use and the connection`() = runTest {
@@ -278,5 +287,95 @@ class SettingsViewModelTest : VmTest() {
         val s = vm().state.value
         assertEquals(3, s.unsentShifts)
         assertEquals(12L, s.unsentFixes)
+    }
+
+    @Test
+    fun `update check is manual only and never runs automatically`() = runTest {
+        val vm = vm()
+        assertTrue(vm.state.value.updateSupported)
+        assertEquals(AppUpdateState.Idle, vm.state.value.update)
+        assertTrue(updater.calls.none { it.startsWith("check") })
+
+        val offer = AvailableUpdate(
+            version = "0.4.0",
+            downloadUrl = "https://github.com/raiz-toff/Milewage/releases/download/v0.4.0/milewage-0.4.0.apk",
+            sizeBytes = 14_200_000L,
+            notesUrl = "https://github.com/raiz-toff/Milewage/releases/tag/v0.4.0",
+            source = ReleaseSource.GITHUB,
+        )
+        updater.checkResult = UpdateCheckResult.Available(offer)
+        vm.checkUpdate()
+        assertEquals(AppUpdateState.Available(offer), vm.state.value.update)
+        assertEquals(listOf("check 0.3.1"), updater.calls)
+    }
+
+    @Test
+    fun `update download asks for install permission then resumes to Install without re-downloading`() = runTest {
+        val offer = AvailableUpdate(
+            version = "0.4.0",
+            downloadUrl = "https://github.com/raiz-toff/Milewage/releases/download/v0.4.0/milewage-0.4.0.apk",
+            sizeBytes = 14_200_000L,
+            notesUrl = null,
+            source = ReleaseSource.GITHUB,
+        )
+        updater.checkResult = UpdateCheckResult.Available(offer)
+        updater.canInstall = false
+        val vm = vm()
+        vm.checkUpdate()
+        vm.startUpdate()
+
+        val needs = assertIs<AppUpdateState.NeedsInstallPermission>(vm.state.value.update)
+        assertEquals("/cache/updates/milewage-0.4.0.apk", needs.apkPath)
+        vm.allowInstallPermission()
+        assertTrue("openInstallPermissionSettings" in updater.calls)
+
+        updater.canInstall = true
+        vm.onResume()
+        val ready = assertIs<AppUpdateState.ReadyToInstall>(vm.state.value.update)
+        assertEquals(needs.apkPath, ready.apkPath)
+        assertEquals(1, updater.calls.count { it.startsWith("download") })
+
+        vm.installUpdate()
+        assertTrue("launch /cache/updates/milewage-0.4.0.apk" in updater.calls)
+    }
+
+    @Test
+    fun `update refuses while shift is running and surfaces signature mismatch`() = runTest {
+        val offer = AvailableUpdate("0.4.0", "https://example/app.apk", 10_000L, null, ReleaseSource.SERVER)
+        updater.checkResult = UpdateCheckResult.Available(offer)
+        data.running.value = runningView()
+        val vm = vm()
+        val events = collect(vm.events)
+        vm.checkUpdate()
+        vm.startUpdate()
+        assertEquals(SettingsEvent.EndShiftBeforeUpdate, events.last())
+        assertTrue(updater.calls.none { it.startsWith("download") })
+
+        data.running.value = null
+        updater.verifyProblem = UpdateProblem.SIGNATURE_MISMATCH
+        vm.startUpdate()
+        assertEquals(AppUpdateState.Failed(UpdateProblem.SIGNATURE_MISMATCH, offer), vm.state.value.update)
+    }
+
+    @Test
+    fun `cancelUpdateDownload returns to Available and download failure retries cleanly`() = runTest {
+        val offer = AvailableUpdate("0.4.0", "https://example/app.apk", 10_000L, null, ReleaseSource.GITHUB)
+        updater.checkResult = UpdateCheckResult.Available(offer)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        updater.suspendOnDownload = gate
+        val vm = vm()
+        vm.checkUpdate()
+        vm.startUpdate()
+        assertIs<AppUpdateState.Downloading>(vm.state.value.update)
+        vm.cancelUpdateDownload()
+        assertEquals(AppUpdateState.Available(offer), vm.state.value.update)
+
+        updater.suspendOnDownload = null
+        updater.downloadOutcome = DownloadOutcome.Failed(UpdateProblem.DOWNLOAD_FAILED)
+        vm.startUpdate()
+        assertEquals(AppUpdateState.Failed(UpdateProblem.DOWNLOAD_FAILED, offer), vm.state.value.update)
+        updater.downloadOutcome = null
+        vm.retryUpdate()
+        assertIs<AppUpdateState.ReadyToInstall>(vm.state.value.update)
     }
 }

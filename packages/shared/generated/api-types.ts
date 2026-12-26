@@ -284,6 +284,79 @@ export interface paths {
         patch: operations["renameDevice"];
         trace?: never;
     };
+    "/mcp/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assistant access tokens, newest first. Raw token secrets are never returned after creation. */
+        get: operations["listMcpTokens"];
+        put?: never;
+        /** Create an assistant access token. The raw `token` secret is returned once; only its SHA-256 hash is stored. */
+        post: operations["createMcpToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke an assistant token immediately (idempotent). */
+        delete: operations["revokeMcpToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/tokens/{id}/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rotate an active assistant token's secret while keeping its name, scope, expiry and audit history. */
+        post: operations["replaceMcpToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent mutating tool calls made by assistant tokens, newest first (up to 100). */
+        get: operations["listMcpAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings": {
         parameters: {
             query?: never;
@@ -1386,6 +1459,8 @@ export interface components {
             stops: boolean;
             /** @description Diagnostics module registered (16). When false the phone behaves as level off and the web hides the Diagnostics screens. */
             diagnostics: boolean;
+            /** @description MCP assistant module registered: POST /api/v1/mcp and assistant token management in Settings; on by default, inactive until a token is created. */
+            mcp: boolean;
             backup_download: boolean;
             exporters: ("csv" | "pdf" | "expenses" | "tax_summary")[];
             countries: string[];
@@ -2415,6 +2490,30 @@ export interface components {
             devices: components["schemas"]["DeviceHealth"][];
             server: components["schemas"]["ServerHealth"];
         };
+        /**
+         * @description Hierarchical access scope: admin includes write and read; write includes read.
+         * @enum {string}
+         */
+        McpScope: "read" | "write" | "admin";
+        McpToken: {
+            id: number;
+            name: string;
+            scope: components["schemas"]["McpScope"];
+            created_at: components["schemas"]["EpochMs"];
+            expires_at: number | null;
+            last_used_at: number | null;
+            revoked_at: number | null;
+        };
+        McpAuditEntry: {
+            id: number;
+            at: components["schemas"]["EpochMs"];
+            tool: string;
+            scope: components["schemas"]["McpScope"];
+            outcome: string;
+            target: string | null;
+            token_id: number;
+            token_name: string;
+        };
     };
     responses: {
         /** @description Malformed request. */
@@ -3059,6 +3158,128 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    listMcpTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tokens, including revoked and expired ones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpToken"][];
+                };
+            };
+        };
+    };
+    createMcpToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    scope: components["schemas"]["McpScope"];
+                    /**
+                     * @description Default 90; null never expires.
+                     * @enum {unknown}
+                     */
+                    expires_in_days?: 30 | 90 | 365 | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Created. Show `token` once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpToken"] & {
+                        token: string;
+                    };
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeMcpToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replaceMcpToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Replaced. Show `token` once; the previous secret stops working immediately. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpToken"] & {
+                        token: string;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMcpAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent assistant changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpAuditEntry"][];
+                };
+            };
         };
     };
     getSettings: {

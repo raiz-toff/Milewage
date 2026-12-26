@@ -32,6 +32,10 @@ val milewageVersionCode: Int = providers.environmentVariable("MILEWAGE_VERSION_C
 // release build is signed with the debug key, so local builds still work.
 val keystorePath: String? = providers.environmentVariable("MILEWAGE_KEYSTORE_PATH").orNull?.takeIf { it.isNotBlank() }
 
+// Google Play rejects bundles declaring REQUEST_INSTALL_PACKAGES; direct APKs keep it for in-app updates.
+val playBuild: Boolean = providers.gradleProperty("milewage.play").orNull?.toBooleanStrictOrNull() == true ||
+    providers.environmentVariable("MILEWAGE_PLAY_BUILD").orNull == "1"
+
 android {
     namespace = "app.milewage.phone"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -43,6 +47,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = milewageVersionCode
         versionName = milewageVersion
+        buildConfigField("boolean", "SELF_UPDATE", (!playBuild).toString())
     }
 
     signingConfigs {
@@ -134,8 +139,32 @@ val policyPermissions = setOf(
     "android.permission.WAKE_LOCK",
     // androidx.core: a signature permission that keeps the app's own runtime receivers private.
     "app.milewage.phone.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
-)
+) + if (!playBuild) setOf("android.permission.REQUEST_INSTALL_PACKAGES") else emptySet()
 val policyForbiddenGroups = listOf("com.google.android.gms", "com.google.firebase", "com.google.mlkit", "com.google.android.play")
+
+abstract class StripPlaySelfUpdateManifestTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    @get:OutputFile
+    abstract val updatedManifest: RegularFileProperty
+
+    @TaskAction
+    fun strip() {
+        val original = mergedManifest.get().asFile.readText()
+        val withoutPermission = Regex(
+            """[ \t]*<uses-permission[^>]*android\.permission\.REQUEST_INSTALL_PACKAGES[^>]*/>\s*""",
+        ).replace(original, "")
+        val withoutProvider = Regex(
+            """[ \t]*<provider[^>]*android:authorities="[^"]*\.apkprovider"[\s\S]*?</provider>\s*""",
+        ).replace(withoutPermission, "")
+        if ("REQUEST_INSTALL_PACKAGES" in withoutProvider || ".apkprovider" in withoutProvider) {
+            throw GradleException("Failed to strip self-update entries from Google Play merged manifest.")
+        }
+        updatedManifest.get().asFile.writeText(withoutProvider)
+    }
+}
 
 abstract class PolicyCheck : DefaultTask() {
     @get:InputFile
@@ -179,6 +208,15 @@ abstract class PolicyCheck : DefaultTask() {
 androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar(Char::titlecase)
+        if (playBuild) {
+            val stripTask = tasks.register<StripPlaySelfUpdateManifestTask>("strip${name}PlaySelfUpdateManifest")
+            variant.artifacts.use(stripTask)
+                .wiredWithFiles(
+                    StripPlaySelfUpdateManifestTask::mergedManifest,
+                    StripPlaySelfUpdateManifestTask::updatedManifest,
+                )
+                .toTransform(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST)
+        }
         val policy = tasks.register<PolicyCheck>("check${name}Policy") {
             mergedManifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
             allowedPermissions.set(policyPermissions)

@@ -46,6 +46,7 @@ export const DIAGNOSED_MODULES = [
   'sync',
   'exporters',
   'diagnostics',
+  'mcp',
 ] as const;
 // Module flags as bools; a module that does not exist in a build is simply absent.
 const MODULE_FLAGS: Shape = Object.fromEntries(DIAGNOSED_MODULES.map((m) => [m, bool(true)]));

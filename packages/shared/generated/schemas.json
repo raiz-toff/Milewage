@@ -254,6 +254,7 @@
         "stops",
         "sync",
         "diagnostics",
+        "mcp",
         "backup_download",
         "exporters",
         "countries"
@@ -299,6 +300,10 @@
         "diagnostics": {
           "type": "boolean",
           "description": "Diagnostics module registered (16). When false the phone behaves as level off and the web hides the Diagnostics screens."
+        },
+        "mcp": {
+          "type": "boolean",
+          "description": "MCP assistant module registered: POST /api/v1/mcp and assistant token management in Settings; on by default, inactive until a token is created."
         },
         "backup_download": {
           "type": "boolean"
@@ -4279,6 +4284,101 @@
         },
         "server": {
           "$ref": "#/$defs/ServerHealth"
+        }
+      }
+    },
+    "McpScope": {
+      "type": "string",
+      "enum": [
+        "read",
+        "write",
+        "admin"
+      ],
+      "description": "Hierarchical access scope: admin includes write and read; write includes read."
+    },
+    "McpToken": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "scope",
+        "created_at",
+        "expires_at",
+        "last_used_at",
+        "revoked_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/McpScope"
+        },
+        "created_at": {
+          "$ref": "#/$defs/EpochMs"
+        },
+        "expires_at": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "last_used_at": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "revoked_at": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "McpAuditEntry": {
+      "type": "object",
+      "required": [
+        "id",
+        "at",
+        "tool",
+        "scope",
+        "outcome",
+        "target",
+        "token_id",
+        "token_name"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "at": {
+          "$ref": "#/$defs/EpochMs"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/McpScope"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "token_id": {
+          "type": "integer"
+        },
+        "token_name": {
+          "type": "string"
         }
       }
     }

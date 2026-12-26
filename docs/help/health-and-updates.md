@@ -41,4 +41,4 @@ MileWage cannot upgrade itself, and it has no access to Docker or to the server 
 ./infra/upgrade.sh
 ```
 
-The banner shows it with a Copy button. The script checks that you have a recent backup, copies it aside, pulls the new version, rebuilds, waits until the server is healthy and says which version notes to read. See [`infra/docs/upgrade.md`](../../infra/docs/upgrade.md). The phone app is updated separately, from where you installed it.
+The banner shows it with a Copy button. The script checks that you have a recent backup, copies it aside, pulls the new version, rebuilds, waits until the server is healthy and says which version notes to read. See [`infra/docs/upgrade.md`](../../infra/docs/upgrade.md). The phone app is updated separately, in Settings > About on Android or from where you installed it.

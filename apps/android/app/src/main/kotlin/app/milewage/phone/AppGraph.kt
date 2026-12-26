@@ -18,6 +18,7 @@ import app.milewage.phone.model.MileWageShiftData
 import app.milewage.phone.model.Now
 import app.milewage.phone.model.ShiftData
 import app.milewage.phone.model.TrackingView
+import app.milewage.phone.platform.AndroidAppUpdater
 import app.milewage.phone.platform.AndroidBattery
 import app.milewage.phone.platform.PairLinkInbox
 import app.milewage.phone.platform.ReminderNotifications
@@ -34,6 +35,7 @@ import app.milewage.phone.model.NetView
 import app.milewage.phone.model.PairingPort
 import app.milewage.phone.model.PreferencesAppearance
 import app.milewage.phone.model.TrackingSettingsPort
+import app.milewage.phone.model.UpdatePort
 import app.milewage.phone.ui.settings.AppInfo
 import kotlinx.coroutines.CoroutineScope
 
@@ -97,6 +99,8 @@ class AppGraph(context: Context, val scope: CoroutineScope) {
     val trackingSettings: TrackingSettingsPort by lazy { ControllerTrackingSettings(tracking) }
 
     val appearance: AppearancePort = PreferencesAppearance(uiPreferences)
+
+    val updater: UpdatePort by lazy { AndroidAppUpdater(app, data) }
 
     /** Plain http only to a home address, as the API client enforces (debug builds allow any). */
     val release: Boolean = !BuildConfig.ANY_HTTP

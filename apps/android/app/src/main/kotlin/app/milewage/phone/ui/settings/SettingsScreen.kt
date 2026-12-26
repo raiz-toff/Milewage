@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -44,6 +45,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.milewage.core.connect.Where
 import app.milewage.core.format.DistanceUnit
 import app.milewage.core.format.TimeFormat
+import app.milewage.core.update.ReleaseSource
 import app.milewage.data.prefs.Accent
 import app.milewage.data.prefs.AppTheme
 import androidx.compose.animation.core.animateDpAsState
@@ -68,6 +70,7 @@ import app.milewage.phone.logic.ConnectionCheck
 import app.milewage.phone.logic.HelpLinks
 import app.milewage.phone.logic.NudgeChoices
 import app.milewage.phone.model.Countries
+import app.milewage.phone.model.UpdateProblem
 import app.milewage.phone.ui.Texts
 import app.milewage.phone.ui.ViewModels
 import app.milewage.phone.ui.components.ConfirmHost
@@ -125,6 +128,20 @@ interface SettingsActions {
     fun deleteOtherServer()
 
     fun leaveDemo() {}
+
+    fun checkUpdate() {}
+
+    fun startUpdate() {}
+
+    fun cancelUpdateDownload() {}
+
+    fun allowInstallPermission() {}
+
+    fun installUpdate() {}
+
+    fun retryUpdate() {}
+
+    fun openUpdateRelease() {}
 }
 
 @Composable
@@ -183,6 +200,23 @@ fun SettingsRoute(
 
             override fun leaveDemo() = vm.leaveDemo()
 
+            override fun checkUpdate() = vm.checkUpdate()
+
+            override fun startUpdate() = vm.startUpdate()
+
+            override fun cancelUpdateDownload() = vm.cancelUpdateDownload()
+
+            override fun allowInstallPermission() = vm.allowInstallPermission()
+
+            override fun installUpdate() = vm.installUpdate()
+
+            override fun retryUpdate() = vm.retryUpdate()
+
+            override fun openUpdateRelease() {
+                val failed = vm.state.value.update as? AppUpdateState.Failed
+                failed?.update?.notesUrl?.let(::browse)
+            }
+
             override fun deleteOtherServer() {
                 val n = vm.state.value.otherServer.shifts
                 if (n > 0) confirm.ask(otherServerDeleteRequest(res, n) { vm.deleteOtherServer() })
@@ -216,6 +250,7 @@ fun SettingsRoute(
                     ),
                 )
                 SettingsEvent.EndShiftFirst -> snackbars.show(res.getString(R.string.unpair_running))
+                SettingsEvent.EndShiftBeforeUpdate -> snackbars.show(res.getString(R.string.update_running))
                 SettingsEvent.Disconnected -> snackbars.show(res.getString(R.string.unpair_done))
                 SettingsEvent.DisconnectFailed -> snackbars.show(res.getString(R.string.unpair_failed), res.getString(R.string.try_again)) { vm.disconnect() }
                 is SettingsEvent.Sent -> snackbars.show(res.getString(if (e.done) R.string.sync_all_sent else R.string.sync_still_waiting))
@@ -307,34 +342,59 @@ fun SettingsContent(state: SettingsState, info: AppInfo, actions: SettingsAction
         item(key = "units") { UnitsSection(state) }
         if (state.helpBase != null) item(key = "help") { HelpSection(actions) }
         item(key = "about") {
-            Rows(label = stringResource(R.string.settings_about)) {
-                ListRow(stringResource(R.string.settings_version), supporting = stringResource(R.string.settings_version_value, info.version, info.build), leading = { IconTile(Icons.Info) })
-                RowDivider()
-                ListRow(stringResource(R.string.settings_engine), supporting = stringResource(R.string.settings_engine_value, info.engine), leading = { IconTile(Icons.Route) })
-                RowDivider()
-                ListRow(
-                    stringResource(R.string.settings_licences),
-                    supporting = stringResource(R.string.settings_licences_body),
-                    leading = { IconTile(Icons.Licences) },
-                    trailing = { Icon(Icons.ChevronRight, null) },
-                    onClick = actions::openLicences,
-                )
-                RowDivider()
-                ListRow(
-                    stringResource(R.string.settings_source),
-                    supporting = stringResource(R.string.settings_source_body),
-                    leading = { IconTile(Icons.Code) },
-                    trailing = { Icon(Icons.OpenInNew, null) },
-                    onClick = actions::openSource,
-                )
-                RowDivider()
-                ListRow(
-                    headline = stringResource(R.string.settings_diagnostics),
-                    supporting = stringResource(R.string.settings_diagnostics_body),
-                    leading = { IconTile(Icons.Maintenance) },
-                    trailing = { Icon(Icons.ChevronRight, null) },
-                    onClick = actions::openDiagnostics,
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Rows(label = stringResource(R.string.settings_about)) {
+                    ListRow(stringResource(R.string.settings_version), supporting = stringResource(R.string.settings_version_value, info.version, info.build), leading = { IconTile(Icons.Info) })
+                    if (state.updateSupported) {
+                        RowDivider()
+                        AppUpdateRow(state.update, actions)
+                    }
+                    RowDivider()
+                    ListRow(stringResource(R.string.settings_engine), supporting = stringResource(R.string.settings_engine_value, info.engine), leading = { IconTile(Icons.Route) })
+                    RowDivider()
+                    ListRow(
+                        stringResource(R.string.settings_licences),
+                        supporting = stringResource(R.string.settings_licences_body),
+                        leading = { IconTile(Icons.Licences) },
+                        trailing = { Icon(Icons.ChevronRight, null) },
+                        onClick = actions::openLicences,
+                    )
+                    RowDivider()
+                    ListRow(
+                        stringResource(R.string.settings_source),
+                        supporting = stringResource(R.string.settings_source_body),
+                        leading = { IconTile(Icons.Code) },
+                        trailing = { Icon(Icons.OpenInNew, null) },
+                        onClick = actions::openSource,
+                    )
+                    RowDivider()
+                    ListRow(
+                        headline = stringResource(R.string.settings_diagnostics),
+                        supporting = stringResource(R.string.settings_diagnostics_body),
+                        leading = { IconTile(Icons.Maintenance) },
+                        trailing = { Icon(Icons.ChevronRight, null) },
+                        onClick = actions::openDiagnostics,
+                    )
+                }
+                val failed = state.update as? AppUpdateState.Failed
+                if (state.updateSupported && failed != null) {
+                    val notesUrl = failed.update?.notesUrl
+                    val preferOpenRelease = notesUrl != null && failed.problem in setOf(
+                        UpdateProblem.SIGNATURE_MISMATCH,
+                        UpdateProblem.WRONG_PACKAGE,
+                        UpdateProblem.CORRUPT_APK,
+                        UpdateProblem.UNSUPPORTED_HOST,
+                    )
+                    NoticeCard(
+                        title = stringResource(Texts.updateProblem(failed.problem)),
+                        icon = Icons.Error,
+                        tone = Tone.PROBLEM,
+                        actionLabel = stringResource(if (preferOpenRelease) R.string.update_open_release else R.string.try_again),
+                        onAction = { if (preferOpenRelease) actions.openUpdateRelease() else actions.retryUpdate() },
+                        secondaryLabel = if (!preferOpenRelease && notesUrl != null) stringResource(R.string.update_open_release) else null,
+                        onSecondary = if (!preferOpenRelease && notesUrl != null) actions::openUpdateRelease else null,
+                    )
+                }
             }
         }
     }
@@ -584,6 +644,129 @@ private fun UnitsSection(state: SettingsState) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
+    }
+}
+
+@Composable
+private fun AppUpdateRow(update: AppUpdateState, actions: SettingsActions) {
+    val sourceText: @Composable (ReleaseSource) -> String = { source ->
+        stringResource(if (source == ReleaseSource.SERVER) R.string.update_source_server else R.string.update_source_github)
+    }
+    when (update) {
+        AppUpdateState.Idle -> ListRow(
+            headline = stringResource(R.string.settings_app_update),
+            supporting = stringResource(R.string.update_check_body),
+            leading = { IconTile(Icons.Download) },
+            trailing = {
+                OutlinedButton(onClick = actions::checkUpdate, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.update_check_button))
+                }
+            },
+        )
+        AppUpdateState.Checking -> ListRow(
+            headline = stringResource(R.string.settings_app_update),
+            supporting = stringResource(R.string.update_checking),
+            leading = { IconTile(Icons.Refresh) },
+            trailing = { CircularProgressIndicator(Modifier.padding(4.dp), strokeWidth = 2.dp) },
+        )
+        AppUpdateState.UpToDate -> ListRow(
+            headline = stringResource(R.string.settings_app_update),
+            supporting = stringResource(R.string.update_up_to_date),
+            leading = { IconTile(Icons.CheckCircle) },
+            trailing = {
+                OutlinedButton(onClick = actions::checkUpdate, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.update_check_button))
+                }
+            },
+        )
+        is AppUpdateState.Available -> {
+            val info = update.update
+            val meta = listOfNotNull(info.sizeBytes?.let(::formatUpdateSize), sourceText(info.source)).joinToString(" · ")
+            ListRow(
+                headline = stringResource(R.string.update_available_title, info.version),
+                supporting = meta,
+                leading = { IconTile(Icons.Download) },
+                trailing = {
+                    OutlinedButton(onClick = actions::startUpdate, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.update_action_update))
+                    }
+                },
+            )
+        }
+        is AppUpdateState.Downloading -> {
+            val info = update.update
+            val total = update.totalBytes?.takeIf { it > 0 }
+            val fraction = total?.let { (update.downloadedBytes.toFloat() / it.toFloat()).coerceIn(0f, 1f) }
+            val headline = if (fraction != null) {
+                stringResource(R.string.update_downloading_percent, info.version, (fraction * 100f).toInt())
+            } else {
+                stringResource(R.string.update_downloading, info.version)
+            }
+            Column(Modifier.fillMaxWidth()) {
+                ListRow(
+                    headline = headline,
+                    supporting = sourceText(info.source),
+                    leading = { IconTile(Icons.Download) },
+                    trailing = {
+                        TextButton(onClick = actions::cancelUpdateDownload, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.cancel))
+                        }
+                    },
+                )
+                val barModifier = Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, bottom = 12.dp)
+                if (fraction != null) {
+                    LinearProgressIndicator(progress = { fraction }, modifier = barModifier)
+                } else {
+                    LinearProgressIndicator(modifier = barModifier)
+                }
+            }
+        }
+        is AppUpdateState.NeedsInstallPermission -> ListRow(
+            headline = stringResource(R.string.update_ready_title, update.update.version),
+            supporting = stringResource(R.string.update_needs_permission),
+            leading = { IconTile(Icons.Download) },
+            trailing = {
+                OutlinedButton(onClick = actions::allowInstallPermission, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.update_action_allow))
+                }
+            },
+        )
+        is AppUpdateState.ReadyToInstall -> ListRow(
+            headline = stringResource(R.string.update_ready_title, update.update.version),
+            supporting = stringResource(R.string.update_ready_body),
+            leading = { IconTile(Icons.Download) },
+            trailing = {
+                OutlinedButton(onClick = actions::installUpdate, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.update_action_install))
+                }
+            },
+        )
+        is AppUpdateState.Failed -> {
+            val info = update.update
+            val headline = if (info != null) {
+                stringResource(R.string.update_available_title, info.version)
+            } else {
+                stringResource(R.string.settings_app_update)
+            }
+            val supporting = if (info != null) {
+                listOfNotNull(info.sizeBytes?.let(::formatUpdateSize), sourceText(info.source)).joinToString(" · ")
+            } else {
+                stringResource(R.string.update_check_body)
+            }
+            ListRow(
+                headline = headline,
+                supporting = supporting,
+                leading = { IconTile(Icons.Download) },
+                trailing = {
+                    OutlinedButton(
+                        onClick = if (info != null) actions::startUpdate else actions::checkUpdate,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(if (info != null) R.string.update_action_update else R.string.update_check_button))
+                    }
+                },
+            )
+        }
     }
 }
 

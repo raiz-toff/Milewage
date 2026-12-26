@@ -70,6 +70,14 @@ A link leads to the Privacy page: what the phone and the server record, and who 
 
 Links to the Backups and Exports pages.
 
+## AI assistants
+
+Shown when the `mcp` module runs (on by default). Lets you connect an AI client that speaks the Model Context Protocol (such as Claude Code, Antigravity, Claude Desktop or Cursor) to your server. Nothing can connect until you create a token.
+
+- **Create an assistant token**: give it a name, choose **Read only**, **Read and write**, or **Full access (admin)**, and choose when it expires. Copy the `mwa_...` token when it appears; MileWage keeps only a hash and cannot show it again.
+- **Assistant tokens**: shows when each token was last used and when it expires. The "..." menu replaces a token's secret or revokes it at once.
+- **Recent changes by assistants**: records every write or admin tool call made with a token, naming the tool, the record touched and the token used. Passwords, recovery keys, full restores and assistant tokens themselves cannot be read or changed by an assistant.
+
 ## Health
 
 What the server can check about itself: the database, backups, free disk space, the clock and the update check, each with what to do about a Warning or a Problem, and a "Check now" button for a new version. It cannot see Docker, ports or Tailscale; for those run `infra/doctor.sh`. See [Health and updates](health-and-updates.md).

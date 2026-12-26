@@ -48,6 +48,32 @@ export function lintModules(doc) {
 const rewriteRefs = (v) =>
   JSON.parse(JSON.stringify(v).replaceAll('#/components/schemas/', '#/$defs/'));
 
+function extractOperations(doc) {
+  const owners = new Map();
+  for (const [mod, def] of Object.entries(doc['x-modules'] ?? {})) {
+    for (const op of def.operations ?? []) owners.set(op, mod);
+  }
+  const list = [];
+  for (const [path, item] of Object.entries(doc.paths ?? {})) {
+    const pathParams = item.parameters ?? [];
+    for (const m of METHODS) {
+      const op = item[m];
+      if (!op) continue;
+      list.push({
+        operationId: op.operationId ?? `${m.toUpperCase()} ${path}`,
+        method: m.toUpperCase(),
+        path,
+        module: owners.get(op.operationId) ?? 'core',
+        tags: op.tags ?? [],
+        summary: op.summary ?? op.description ?? '',
+        parameters: rewriteRefs([...pathParams, ...(op.parameters ?? [])]),
+        requestBody: op.requestBody ? rewriteRefs(op.requestBody) : null,
+      });
+    }
+  }
+  return list;
+}
+
 /** Builds the generated files in memory: { relativePath: content }. */
 export async function generate(root) {
   const doc = loadSpec(root);
@@ -56,9 +82,11 @@ export async function generate(root) {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     $defs: rewriteRefs(doc.components?.schemas ?? {}),
   };
+  const operations = extractOperations(doc);
   return {
     [`${OUT}/api-types.ts`]: BANNER + types,
     [`${OUT}/schemas.json`]: JSON.stringify(schemas, null, 2) + '\n',
+    [`${OUT}/operations.json`]: JSON.stringify(operations, null, 2) + '\n',
   };
 }
 

@@ -80,7 +80,7 @@ describe('stops table', () => {
     pick(field(/^Label at/), 'dropoff');
     fireEvent.change(field(/^Platform at/), { target: { value: 'uber_eats' } });
     fireEvent.change(field(/^Fare/), { target: { value: '12.50' } });
-    fireEvent.change(field(/^Tip/), { target: { value: '3' } });
+    fireEvent.change(field(/^Tip at/), { target: { value: '3' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0]!);
     await screen.findByRole('button', { name: 'Clear' });
     const put = calls.find((c) => c.method === 'PUT')!;

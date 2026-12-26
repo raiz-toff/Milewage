@@ -462,3 +462,46 @@ class FakeAppearance : app.milewage.phone.model.AppearancePort {
         this.accent.value = accent
     }
 }
+
+class FakeUpdatePort(override val supported: Boolean = true) : app.milewage.phone.model.UpdatePort {
+    var checkResult: app.milewage.phone.model.UpdateCheckResult = app.milewage.phone.model.UpdateCheckResult.UpToDate
+    var downloadOutcome: app.milewage.phone.model.DownloadOutcome? = null
+    var downloadProgress: List<Pair<Long, Long?>> = emptyList()
+    var verifyProblem: app.milewage.phone.model.UpdateProblem? = null
+    var canInstall: Boolean = true
+    var launchOutcome: app.milewage.phone.model.InstallLaunchOutcome = app.milewage.phone.model.InstallLaunchOutcome.Launched
+    var suspendOnDownload: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    val calls = mutableListOf<String>()
+
+    override suspend fun check(currentVersion: String): app.milewage.phone.model.UpdateCheckResult {
+        calls += "check $currentVersion"
+        return checkResult
+    }
+
+    override suspend fun download(
+        update: app.milewage.core.update.AvailableUpdate,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+    ): app.milewage.phone.model.DownloadOutcome {
+        calls += "download ${update.version}"
+        downloadProgress.forEach { (done, total) -> onProgress(done, total) }
+        suspendOnDownload?.await()
+        return downloadOutcome ?: app.milewage.phone.model.DownloadOutcome.Ready("/cache/updates/milewage-${update.version}.apk", update)
+    }
+
+    override fun verify(apkPath: String): app.milewage.phone.model.UpdateProblem? {
+        calls += "verify $apkPath"
+        return verifyProblem
+    }
+
+    override fun canRequestInstalls(): Boolean = canInstall
+
+    override fun openInstallPermissionSettings(): Boolean {
+        calls += "openInstallPermissionSettings"
+        return true
+    }
+
+    override fun launchInstaller(apkPath: String): app.milewage.phone.model.InstallLaunchOutcome {
+        calls += "launch $apkPath"
+        return launchOutcome
+    }
+}

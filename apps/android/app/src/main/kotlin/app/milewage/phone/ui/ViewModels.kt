@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.milewage.phone.AppGraph
+import app.milewage.phone.BuildConfig
 import app.milewage.phone.MileWageApp
 import app.milewage.phone.ui.detail.ShiftDetailViewModel
 import app.milewage.phone.ui.diagnostics.DiagnosticsViewModel
@@ -42,7 +43,19 @@ object ViewModels {
     }
 
     fun settings(): ViewModelProvider.Factory = viewModelFactory {
-        initializer { graph.let { g -> SettingsViewModel(g.pairingPort, g.netView, g.shiftData, g.trackingSettings, g.appearance) } }
+        initializer {
+            graph.let { g ->
+                SettingsViewModel(
+                    g.pairingPort,
+                    g.netView,
+                    g.shiftData,
+                    g.trackingSettings,
+                    g.appearance,
+                    g.updater,
+                    BuildConfig.VERSION_NAME,
+                )
+            }
+        }
     }
 
     fun home(): ViewModelProvider.Factory = viewModelFactory {

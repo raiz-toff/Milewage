@@ -20,7 +20,15 @@ import app.milewage.phone.model.PairingPort
 import app.milewage.phone.model.ShiftData
 import app.milewage.phone.model.TrackingSettingsPort
 import app.milewage.core.tracking.TrackingSettings
+import app.milewage.core.update.AvailableUpdate
+import app.milewage.phone.model.DownloadOutcome
+import app.milewage.phone.model.InstallLaunchOutcome
+import app.milewage.phone.model.UnsupportedUpdatePort
+import app.milewage.phone.model.UpdateCheckResult
+import app.milewage.phone.model.UpdatePort
+import app.milewage.phone.model.UpdateProblem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +41,43 @@ import kotlinx.coroutines.launch
 
 /** The app's version facts for About. */
 data class AppInfo(val version: String, val build: Int, val engine: Int)
+
+/** State of the manual in-app update row inside Settings > About. */
+sealed interface AppUpdateState {
+    data object Idle : AppUpdateState
+
+    data object Checking : AppUpdateState
+
+    data object UpToDate : AppUpdateState
+
+    data class Available(val update: AvailableUpdate) : AppUpdateState
+
+    data class Downloading(
+        val update: AvailableUpdate,
+        val downloadedBytes: Long,
+        val totalBytes: Long?,
+    ) : AppUpdateState
+
+    data class NeedsInstallPermission(val update: AvailableUpdate, val apkPath: String) : AppUpdateState
+
+    data class ReadyToInstall(val update: AvailableUpdate, val apkPath: String) : AppUpdateState
+
+    data class Failed(
+        val problem: UpdateProblem,
+        val update: AvailableUpdate? = null,
+        val apkPath: String? = null,
+    ) : AppUpdateState
+}
+
+/** Decimal file size for update rows (for example "14.2 MB"). */
+fun formatUpdateSize(bytes: Long): String = when {
+    bytes >= 1_000_000L -> {
+        val tenths = (bytes + 50_000L) / 100_000L
+        "${tenths / 10}.${tenths % 10} MB"
+    }
+    bytes >= 1_000L -> "${(bytes + 500L) / 1_000L} KB"
+    else -> "$bytes B"
+}
 
 data class SettingsState(
     val facts: ServerFacts? = null,
@@ -54,6 +99,9 @@ data class SettingsState(
     val otherServer: OtherServerShifts = OtherServerShifts.NONE,
     /** Demo mode: the server is the demo in this process; "Leave demo" replaces "Connect to a different server". */
     val demo: Boolean = false,
+    /** False on Google Play builds, which strip REQUEST_INSTALL_PACKAGES and hide self-update UI. */
+    val updateSupported: Boolean = false,
+    val update: AppUpdateState = AppUpdateState.Idle,
 )
 
 sealed interface SettingsEvent {
@@ -65,6 +113,9 @@ sealed interface SettingsEvent {
 
     /** A shift is running: it must end first. */
     data object EndShiftFirst : SettingsEvent
+
+    /** A shift is running: it must end before updating the app. */
+    data object EndShiftBeforeUpdate : SettingsEvent
 
     data object Disconnected : SettingsEvent
 
@@ -96,12 +147,15 @@ class SettingsViewModel(
     private val data: ShiftData,
     private val tracking: TrackingSettingsPort,
     private val appearance: AppearancePort,
+    private val updater: UpdatePort = UnsupportedUpdatePort,
+    private val currentVersion: String = "0.0.0",
 ) : ViewModel() {
-    private val _state = MutableStateFlow(SettingsState())
+    private val _state = MutableStateFlow(SettingsState(updateSupported = updater.supported))
     val state: StateFlow<SettingsState> = _state.asStateFlow()
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events: Flow<SettingsEvent> = _events.receiveAsFlow()
     private var paired: PairedState? = null
+    private var updateJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -259,7 +313,120 @@ class SettingsViewModel(
     fun onResume() {
         viewModelScope.launch {
             val t = tracking.settings()
-            _state.update { it.copy(nudgeMs = t.nudgeAfterMs) }
+            _state.update { s ->
+                val nextUpdate = if (s.update is AppUpdateState.NeedsInstallPermission && updater.canRequestInstalls()) {
+                    AppUpdateState.ReadyToInstall(s.update.update, s.update.apkPath)
+                } else {
+                    s.update
+                }
+                s.copy(nudgeMs = t.nudgeAfterMs, update = nextUpdate)
+            }
+        }
+    }
+
+    /** Manual check only (never polled in the background). */
+    fun checkUpdate() {
+        if (!updater.supported) return
+        updateJob?.cancel()
+        _state.update { it.copy(update = AppUpdateState.Checking) }
+        updateJob = viewModelScope.launch {
+            val next = when (val result = updater.check(currentVersion)) {
+                UpdateCheckResult.UpToDate -> AppUpdateState.UpToDate
+                is UpdateCheckResult.Available -> AppUpdateState.Available(result.update)
+                is UpdateCheckResult.Failed -> AppUpdateState.Failed(result.problem)
+            }
+            _state.update { it.copy(update = next) }
+        }
+    }
+
+    /** Starts downloading the offered update, verifying it before asking for permission or install. */
+    fun startUpdate() {
+        if (!updater.supported) return
+        if (_state.value.running) {
+            _events.trySend(SettingsEvent.EndShiftBeforeUpdate)
+            return
+        }
+        val target = when (val cur = _state.value.update) {
+            is AppUpdateState.Available -> cur.update
+            is AppUpdateState.Failed -> cur.update
+            else -> null
+        } ?: return
+
+        updateJob?.cancel()
+        _state.update { it.copy(update = AppUpdateState.Downloading(target, 0L, target.sizeBytes)) }
+        updateJob = viewModelScope.launch {
+            val outcome = try {
+                updater.download(target) { downloaded, total ->
+                    _state.update { s ->
+                        if (s.update is AppUpdateState.Downloading && s.update.update == target) {
+                            s.copy(update = AppUpdateState.Downloading(target, downloaded, total))
+                        } else {
+                            s
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                DownloadOutcome.Failed(UpdateProblem.DOWNLOAD_FAILED)
+            }
+
+            when (outcome) {
+                is DownloadOutcome.Failed -> {
+                    _state.update { it.copy(update = AppUpdateState.Failed(outcome.problem, target)) }
+                }
+                is DownloadOutcome.Ready -> {
+                    val problem = updater.verify(outcome.apkPath)
+                    val next = when {
+                        problem != null -> AppUpdateState.Failed(problem, outcome.update)
+                        !updater.canRequestInstalls() -> AppUpdateState.NeedsInstallPermission(outcome.update, outcome.apkPath)
+                        else -> AppUpdateState.ReadyToInstall(outcome.update, outcome.apkPath)
+                    }
+                    _state.update { it.copy(update = next) }
+                }
+            }
+        }
+    }
+
+    fun cancelUpdateDownload() {
+        val cur = _state.value.update as? AppUpdateState.Downloading ?: return
+        updateJob?.cancel()
+        updateJob = null
+        _state.update { it.copy(update = AppUpdateState.Available(cur.update)) }
+    }
+
+    fun allowInstallPermission() {
+        if (!updater.supported) return
+        updater.openInstallPermissionSettings()
+    }
+
+    fun installUpdate() {
+        if (!updater.supported) return
+        if (_state.value.running) {
+            _events.trySend(SettingsEvent.EndShiftBeforeUpdate)
+            return
+        }
+        val ready = _state.value.update as? AppUpdateState.ReadyToInstall ?: return
+        when (val outcome = updater.launchInstaller(ready.apkPath)) {
+            InstallLaunchOutcome.Launched -> Unit
+            InstallLaunchOutcome.NeedsPermission -> {
+                _state.update { it.copy(update = AppUpdateState.NeedsInstallPermission(ready.update, ready.apkPath)) }
+            }
+            is InstallLaunchOutcome.Failed -> {
+                _state.update { it.copy(update = AppUpdateState.Failed(outcome.problem, ready.update)) }
+            }
+        }
+    }
+
+    fun retryUpdate() {
+        val failed = _state.value.update as? AppUpdateState.Failed ?: return
+        when {
+            failed.update != null && failed.problem in setOf(
+                UpdateProblem.DOWNLOAD_FAILED,
+                UpdateProblem.SIZE_MISMATCH,
+                UpdateProblem.INSTALL_FAILED,
+            ) -> startUpdate()
+            else -> checkUpdate()
         }
     }
 }

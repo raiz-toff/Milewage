@@ -1,4 +1,4 @@
-• Fixed: the phone now sends your shifts as soon as home Wi-Fi works, and "offline" clears by itself.
-• New: ended a shift by mistake? MileWage offers to discard shifts under 2 minutes.
-• New: a heads-up when no location has come in for 3 minutes.
-• Better: overlapping and forgotten shifts are flagged for review instead of silently kept.
+• Fixed: shifts send as soon as home Wi-Fi works, and "offline" clears by itself.
+• Fixed: rounded 360° GPS bearings wrap to 0° so sending no longer stalls.
+• New: discard accidental shifts under 2 minutes, and get a heads-up after 3 minutes with no location.
+• Better: overlapping and forgotten shifts are flagged for review.

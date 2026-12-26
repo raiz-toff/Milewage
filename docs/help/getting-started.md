@@ -43,6 +43,8 @@ The phone app is for Android 8.0 or later. It needs nothing from Google, so a ph
 
 The first time, Android asks to let your browser install apps. Tap Settings, turn on Allow from this source, go back, then tap Install.
 
+After the app is installed, open Settings > About to check for and install new releases. It checks your server first and then GitHub, and it verifies the file before installing. If you prefer an update app, you can also point Obtainium at the [GitHub repository](https://github.com/raiz-toff/Milewage).
+
 ## Pair the phone
 
 Open MileWage on the phone and tap "I have a server". The screen "Connect to your server" pairs the phone with a code made on the web.

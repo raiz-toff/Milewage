@@ -240,6 +240,10 @@ class ScreenshotTest(private val dark: Boolean) {
     // Settings.
     @Test fun settings() = shot("settings", tallDp = 3600) { SettingsContent(FirstRunStates.settings, FirstRunStates.info, NoSettingsActions) }
 
+    @Test fun settingsUpdate() = shot("settings-update", tallDp = 3600) {
+        SettingsContent(FirstRunStates.settingsUpdateAvailable, FirstRunStates.info, NoSettingsActions)
+    }
+
     @Test fun settingsOtherServer() = shot("settings-other-server", tallDp = 3900) {
         SettingsContent(FirstRunStates.settingsOtherServer, FirstRunStates.info, NoSettingsActions)
     }
@@ -363,6 +367,34 @@ open class RecordingSettingsActions : SettingsActions {
 
     override fun deleteOtherServer() {
         calls += "deleteOther"
+    }
+
+    override fun checkUpdate() {
+        calls += "checkUpdate"
+    }
+
+    override fun startUpdate() {
+        calls += "startUpdate"
+    }
+
+    override fun cancelUpdateDownload() {
+        calls += "cancelUpdateDownload"
+    }
+
+    override fun allowInstallPermission() {
+        calls += "allowInstallPermission"
+    }
+
+    override fun installUpdate() {
+        calls += "installUpdate"
+    }
+
+    override fun retryUpdate() {
+        calls += "retryUpdate"
+    }
+
+    override fun openUpdateRelease() {
+        calls += "openUpdateRelease"
     }
 }
 

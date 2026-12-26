@@ -6,7 +6,7 @@ All notable changes to MileWage are listed here. The format follows
 
 ## [Unreleased]
 
-## [0.3.2] - 2026-11-23
+## [0.3.2] - 2026-12-26
 
 ### Added
 
@@ -59,6 +59,16 @@ All notable changes to MileWage are listed here. The format follows
   the phone never ended shows "End now". An odometer reading can be edited
   (`PATCH /odometer/{id}`), not only deleted and added again. The Backups page says so when
   downloads are turned off.
+- AI assistants (MCP server and stdio bridge): a 29-tool Model Context Protocol server at
+  `/api/v1/mcp` (Streamable HTTP endpoint) and the `@milewage/mcp` stdio bridge. Personal tokens
+  are scoped (`read`, `write`, `admin`) and managed in Settings > AI assistants alongside a
+  per-tool audit log (`mcp/0006_mcp_tokens_and_audit.sql`) and an `mcp` module switch
+  (`docs/adr/0013-mcp-assistant-server-and-stdio-bridge.md`).
+- Phone: in-app update check and installer (`#7`). `milewage-0.3.2.apk` (versionCode 5) checks your
+  paired server (`GET /api/v1/app`) or GitHub Releases when you tap Check in Settings > About,
+  verifies the package name, newer `versionCode`, and signing certificate before opening Android's
+  package installer, and refuses to install while a shift is running. Google Play App Bundles
+  (`-Pmilewage.play=true`) strip `REQUEST_INSTALL_PACKAGES` and the APK `FileProvider`.
 
 ### Changed
 
@@ -82,6 +92,11 @@ All notable changes to MileWage are listed here. The format follows
   or toll line, an entered earnings total or line, and revoking a phone. It says what is lost; before,
   most of these ran on the first click.
 - `PATCH /shifts/{ref}` also takes `started_at` and `ended_at` (web session only).
+- Web: clearer Shift earnings card (`#18`). The platform picker now defaults to your first active
+  platform instead of Other (and syncs the extra-line picker). Saved rows show base pay, tips,
+  bonus, fees, and corrections with in-place Edit, Update, and Cancel buttons. Extra cash, fee, and
+  payout entry fields stay folded behind "Add a cash order, fee or payout line" while recorded
+  balances stay visible, and labels use plain words (Tips, Platform, and directional entry kinds).
 
 ### Fixed
 
@@ -99,6 +114,8 @@ All notable changes to MileWage are listed here. The format follows
   the files `milewage-0.3.1␍.aab`. Robolectric's Android jars live outside a home folder with a
   space in it, and the one DataStore test Windows cannot run (it cannot replace an open file) is
   skipped there; it still runs on Linux and in CI.
+- Phone: bearing 360° sync loop. Rounded `360°` GPS bearings now wrap to `0°` (`0..359`), so
+  telemetry batches no longer stall on server validation.
 
 ## [0.3.1] - 2026-11-12
 

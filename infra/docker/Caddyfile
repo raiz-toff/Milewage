@@ -49,6 +49,15 @@
 		reverse_proxy api:3000
 	}
 
+	# Receipt uploads (up to 10 MiB binary, or base64 JSON over /api/v1/mcp) exceed the 2 MiB API cap.
+	@uploads path /api/v1/mcp /api/v1/expenses/*/receipt
+	handle @uploads {
+		request_body {
+			max_size 16MB
+		}
+		reverse_proxy api:3000
+	}
+
 	@api path /api/* /healthz
 	handle @api {
 		request_body {

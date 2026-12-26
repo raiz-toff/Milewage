@@ -97,6 +97,27 @@ object FirstRunStates {
         helpBase = null,
     )
 
+    val updateOffer = app.milewage.core.update.AvailableUpdate(
+        version = "0.4.0",
+        downloadUrl = "https://github.com/raiz-toff/Milewage/releases/download/v0.4.0/milewage-0.4.0.apk",
+        sizeBytes = 14_200_000L,
+        notesUrl = "https://github.com/raiz-toff/Milewage/releases/tag/v0.4.0",
+        source = app.milewage.core.update.ReleaseSource.GITHUB,
+    )
+
+    val settingsUpdateAvailable = settings.copy(
+        updateSupported = true,
+        update = app.milewage.phone.ui.settings.AppUpdateState.Available(updateOffer),
+    )
+
+    val settingsUpdateSignatureError = settings.copy(
+        updateSupported = true,
+        update = app.milewage.phone.ui.settings.AppUpdateState.Failed(
+            app.milewage.phone.model.UpdateProblem.SIGNATURE_MISMATCH,
+            updateOffer,
+        ),
+    )
+
     val libraries = listOf(
         LibraryRow("AndroidX Camera Core", "1.6.2", listOf("Apache-2.0"), "https://developer.android.com/jetpack/androidx/releases/camera"),
         LibraryRow("OkHttp", "5.5.1", listOf("Apache-2.0"), "https://square.github.io/okhttp/"),

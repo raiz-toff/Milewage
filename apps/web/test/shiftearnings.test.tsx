@@ -67,6 +67,63 @@ const typed = {
   ],
 };
 
+const typedWithBonus = {
+  entries: [
+    {
+      ...typed.entries[0]!,
+      gross_cents: 4000,
+      tips_cents: 800,
+      bonus_cents: 400,
+      total_cents: 5200,
+      balance_cents: 5200,
+      orders: 9,
+      ledger: [
+        { id: 1, type: 'fare', amount_cents: 4000, note: null, created_at: 1 },
+        { id: 2, type: 'tip', amount_cents: 800, note: null, created_at: 1 },
+        { id: 5, type: 'bonus', amount_cents: 400, note: null, created_at: 1 },
+      ],
+    },
+  ],
+  labels: [],
+  effective: [
+    {
+      ...typed.effective[0]!,
+      gross_cents: 4000,
+      tips_cents: 800,
+      bonus_cents: 400,
+      total_cents: 5200,
+      orders: 9,
+    },
+  ],
+};
+
+const fromLabels = {
+  entries: [],
+  labels: [
+    {
+      platform: 'doordash',
+      gross_cents: 2200,
+      tips_cents: 300,
+      bonus_cents: 0,
+      orders: 3,
+    },
+  ],
+  effective: [
+    {
+      platform: 'doordash',
+      gross_cents: 2200,
+      tips_cents: 300,
+      bonus_cents: 0,
+      fees_cents: 0,
+      adjustments_cents: 0,
+      tax_withheld_cents: 0,
+      total_cents: 2500,
+      orders: 3,
+      source: 'labels',
+    },
+  ],
+};
+
 /** The typed row after a cash order: commission 20.00 taken, 100.00 collected in cash. */
 const cash = (() => {
   const row = typed.entries[0]!;
@@ -89,7 +146,28 @@ const cash = (() => {
   };
 })();
 
-function open(over: { earnings?: boolean; status?: string; start?: typeof typed } = {}) {
+const defaultPlatforms = [
+  {
+    slug: 'doordash',
+    label: 'DoorDash',
+    custom: false,
+    color: null,
+    emoji: null,
+    active: true,
+    sort: 0,
+    hourly_target_cents: null,
+  },
+];
+
+function open(
+  over: {
+    earnings?: boolean;
+    status?: string;
+    start?: object;
+    platforms?: typeof defaultPlatforms;
+    putResult?: object;
+  } = {},
+) {
   let current: object = over.start ?? empty;
   return renderApp(
     {
@@ -99,43 +177,41 @@ function open(over: { earnings?: boolean; status?: string; start?: typeof typed 
       'GET /odometer': () => ({ body: [] }),
       'GET /shifts/1/trips': () => ({ body: [] }),
       'GET /shifts/1/earnings': () => ({ body: current }),
-      'PUT /shifts/1/earnings/doordash': () => ({ body: (current = typed) }),
+      'PUT /shifts/1/earnings/doordash': () => ({ body: (current = over.putResult ?? typed) }),
       'DELETE /shifts/1/earnings/doordash': () => ({ body: (current = empty) }),
       'POST /shifts/1/earnings/doordash/entries': () => ({ body: (current = cash) }),
       'DELETE /shifts/1/earnings/doordash/entries/4': () => ({ body: (current = typed) }),
-      'GET /platforms': () => ({
-        body: [
-          {
-            slug: 'doordash',
-            label: 'DoorDash',
-            custom: false,
-            color: null,
-            emoji: null,
-            active: true,
-            sort: 0,
-            hourly_target_cents: null,
-          },
-        ],
-      }),
+      'GET /platforms': () => ({ body: over.platforms ?? defaultPlatforms }),
     },
     '/shifts/1',
   );
 }
 
 describe('shift earnings block (module earnings)', () => {
-  it('types a total in dollars, sends whole cents, shows it, and removes it', async () => {
+  it('types a total in dollars, sends whole cents, shows breakdown, and removes it', async () => {
     const s = open();
     expect(await screen.findByText(/No earnings entered or labelled/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Base pay'), { target: { value: '30' } });
-    fireEvent.change(screen.getByLabelText('Gratuities'), { target: { value: '5.00' } });
+    fireEvent.change(screen.getByLabelText('Tips'), { target: { value: '5.00' } });
     fireEvent.change(screen.getByLabelText('Orders'), { target: { value: '7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save total' }));
     const row = (await screen.findByText(/DoorDash: \$35\.00, 7 orders/)).closest('li')!;
     // The row and the platform select show the badge (plan 25).
     expect(row.querySelector('[data-platform="doordash"]')).not.toBeNull();
+    expect(within(row).getByText('Base pay $30.00 · Tips $5.00')).toBeTruthy();
     expect(
       screen.getByLabelText('Platform').querySelector('[data-platform="doordash"]'),
     ).not.toBeNull();
+    // Helper text omits stop-label jargon when no stop labels exist.
+    expect(
+      screen.getByText('Enter the shift total from each platform. Empty boxes count as zero.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/replaces stop-label amounts/)).toBeNull();
+    // Ledger add-line form stays collapsed after saving a shift total.
+    expect(screen.queryByLabelText('Amount')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Add a cash order, fee or payout line' }),
+    ).toBeTruthy();
     expect(s.calls.find((c) => c.method === 'PUT')?.body).toEqual({
       gross_cents: 3000,
       tips_cents: 500,
@@ -145,6 +221,74 @@ describe('shift earnings block (module earnings)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Remove entered total for DoorDash/ }));
     await confirmYes('Remove total');
     expect(await screen.findByText(/No earnings entered or labelled/)).toBeTruthy();
+  });
+
+  it('defaults to the first active platform instead of other', async () => {
+    const platforms = [
+      { ...defaultPlatforms[0]!, slug: 'doordash', label: 'DoorDash', sort: 0 },
+      { ...defaultPlatforms[0]!, slug: 'other', label: 'Other', sort: 1 },
+    ];
+    const s = open({ platforms });
+    await screen.findByText(/No earnings entered or labelled/);
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('Platform').querySelector('[data-platform="doordash"]'),
+      ).not.toBeNull(),
+    );
+    fireEvent.change(screen.getByLabelText('Base pay'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save total' }));
+    await waitFor(() =>
+      expect(
+        s.calls.some((c) => c.method === 'PUT' && c.path === '/shifts/1/earnings/doordash'),
+      ).toBe(true),
+    );
+  });
+
+  it('shows the bonus breakdown and explains stop-label replacement when labels exist', async () => {
+    open({ start: typedWithBonus });
+    const row = (await screen.findByText(/DoorDash: \$52\.00, 9 orders/)).closest('li')!;
+    expect(within(row).getByText('Base pay $40.00 · Tips $8.00 · Bonus $4.00')).toBeTruthy();
+    cleanup();
+
+    open({ start: fromLabels });
+    await screen.findByText(/DoorDash: \$25\.00, 3 orders/);
+    expect(screen.getByText(/An entered total replaces stop-label amounts/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Edit entered total/ })).toBeNull();
+  });
+
+  it('edits an entered total in place with Cancel and Update', async () => {
+    const s = open({ start: typed, putResult: typedWithBonus });
+    const editBtn = await screen.findByRole('button', { name: 'Edit entered total for DoorDash' });
+    fireEvent.click(editBtn);
+
+    expect((screen.getByLabelText('Base pay') as HTMLInputElement).value).toBe('30.00');
+    expect((screen.getByLabelText('Tips') as HTMLInputElement).value).toBe('5.00');
+    expect((screen.getByLabelText('Bonus') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Orders') as HTMLInputElement).value).toBe('7');
+    expect(screen.getByRole('button', { name: 'Update DoorDash' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect((screen.getByLabelText('Base pay') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Tips') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Orders') as HTMLInputElement).value).toBe('');
+    expect(screen.getByRole('button', { name: 'Save total' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit entered total for DoorDash' }));
+    fireEvent.change(screen.getByLabelText('Base pay'), { target: { value: '40.00' } });
+    fireEvent.change(screen.getByLabelText('Tips'), { target: { value: '8.00' } });
+    fireEvent.change(screen.getByLabelText('Bonus'), { target: { value: '4.00' } });
+    fireEvent.change(screen.getByLabelText('Orders'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update DoorDash' }));
+
+    expect(await screen.findByText(/DoorDash: \$52\.00, 9 orders/)).toBeTruthy();
+    expect(s.calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      gross_cents: 4000,
+      tips_cents: 800,
+      bonus_cents: 400,
+      orders: 9,
+    });
+    expect(screen.getByRole('button', { name: 'Save total' })).toBeTruthy();
+    expect((screen.getByLabelText('Base pay') as HTMLInputElement).value).toBe('');
   });
 
   it('refuses a negative amount without calling the server', async () => {
@@ -167,14 +311,29 @@ describe('shift earnings block (module earnings)', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Earnings' })).toBeNull());
   });
 
+  it('keeps recorded non-pay ledger summaries visible while the add-line form is collapsed', async () => {
+    open({ start: cash });
+    expect(await screen.findByText(/You owe the app \$85\.00/)).toBeTruthy();
+    expect(screen.getByText(/Cash collected -\$100\.00 \(trip 4\)/)).toBeTruthy();
+    expect(screen.queryByLabelText('Amount')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Add a cash order, fee or payout line' }),
+    ).toBeTruthy();
+  });
+
   it('adds a line with the sign of its kind, shows what is owed, and removes a line', async () => {
     const s = open({ start: typed });
     expect(await screen.findByText(/DoorDash: \$35\.00/)).toBeTruthy();
-    expect(screen.getByLabelText('Line platform').querySelector('[data-platform]')).not.toBeNull();
+    expect(screen.queryByLabelText('Amount')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a cash order, fee or payout line' }));
+    const ledgerForm = screen.getByRole('form', { name: 'Add a cash order, fee or payout line' });
+    expect(
+      within(ledgerForm).getByLabelText('Platform').querySelector('[data-platform]'),
+    ).not.toBeNull();
     expect(screen.queryByText(/Balance with the app|You owe the app/)).toBeNull(); // a plain row
     pick('Kind', 'commission');
-    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '20' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    fireEvent.change(within(ledgerForm).getByLabelText('Amount'), { target: { value: '20' } });
+    fireEvent.click(within(ledgerForm).getByRole('button', { name: 'Add line' }));
     const owed = await screen.findByText(/You owe the app \$85\.00/);
     expect(owed.closest('p')!.querySelector('[data-platform="doordash"]')).not.toBeNull();
     expect(screen.getByText(/Cash collected -\$100\.00 \(trip 4\)/)).toBeTruthy();
@@ -184,9 +343,9 @@ describe('shift earnings block (module earnings)', () => {
     });
     pick('Kind', 'adjustment');
     pick('Direction', 'no');
-    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1.50' } });
-    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'late fee' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
+    fireEvent.change(within(ledgerForm).getByLabelText('Amount'), { target: { value: '1.50' } });
+    fireEvent.change(within(ledgerForm).getByLabelText('Note'), { target: { value: 'late fee' } });
+    fireEvent.click(within(ledgerForm).getByRole('button', { name: 'Add line' }));
     await waitFor(() =>
       expect(s.calls.filter((c) => c.method === 'POST').at(-1)?.body).toEqual({
         type: 'adjustment',
@@ -194,6 +353,9 @@ describe('shift earnings block (module earnings)', () => {
         note: 'late fee',
       }),
     );
+    fireEvent.click(within(ledgerForm).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByLabelText('Amount')).toBeNull();
+    expect(screen.getByText(/You owe the app \$85\.00/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove Commission -$20.00' }));
     await confirmYes('Remove line');
     await waitFor(() => expect(screen.queryByText(/You owe the app/)).toBeNull());

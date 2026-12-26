@@ -167,6 +167,7 @@ export const ALL_ON: Modules = {
   expenses: true,
   receipts: true,
   tax: true,
+  mcp: true,
   backup_download: false,
   exporters: ['csv'],
   countries: ['US', 'CA', 'GB'],

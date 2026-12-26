@@ -32,6 +32,7 @@ const MODULES: Record<BooleanModule, true> = {
   stops: true,
   sync: true,
   diagnostics: true,
+  mcp: true,
   backup_download: true,
 };
 

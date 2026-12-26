@@ -1,0 +1,11 @@
+{
+  "name": "@milewage/mcp",
+  "version": "0.3.2",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "bin": {
+    "milewage-mcp": "../../dist/milewage-mcp.mjs"
+  }
+}
