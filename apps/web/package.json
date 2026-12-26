@@ -23,7 +23,7 @@
     "jsdom": "^29.1.1",
     "postcss": "^8.5.32",
     "tailwindcss": "^4.3.4",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "vite-plugin-pwa": "2.0.0",
     "workbox-window": "7.4.1"
   },
