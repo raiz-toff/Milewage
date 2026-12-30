@@ -29,7 +29,12 @@ const TOKEN = /^mwp_[A-Za-z0-9_-]{10,}$/;
 const PAGE = /^(https?:\/\/[^\s/?#]+(?:\/[^\s?#]*?)?)\/pair\/?#(.*)$/;
 const APP = /^milewage:\/\/pair\?(.*)$/;
 
-const trim = (address: string) => address.replace(/\/+$/, '');
+/** Drops trailing slashes. A loop, not a regex: the address is untrusted input. */
+const trim = (address: string) => {
+  let end = address.length;
+  while (end > 0 && address.charCodeAt(end - 1) === 47) end -= 1;
+  return address.slice(0, end);
+};
 
 /** Both forms of one pairing code: the app link and the page link the QR shows. */
 export function pairingLinks(link: PairingLink): { appLink: string; pageUrl: string } {
